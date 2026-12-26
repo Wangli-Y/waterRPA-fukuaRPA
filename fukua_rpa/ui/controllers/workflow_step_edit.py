@@ -370,8 +370,12 @@ class WorkflowStepEditMixin:
         }
         item = self.host.task_list.item(int(row))
         row_widget = self.host.task_list.itemWidget(item)
-        if row_widget is not None and hasattr(row_widget, "close_config_dialog"):
-            row_widget.close_config_dialog()
+        if row_widget is not None:
+            close_tools = getattr(row_widget, "close_external_tools", None)
+            if callable(close_tools):
+                close_tools()
+            elif hasattr(row_widget, "close_config_dialog"):
+                row_widget.close_config_dialog()
         if row_widget is not None:
             self.host.task_list.removeItemWidget(item)
             self.host.task_list.unregister_bound_row(item)

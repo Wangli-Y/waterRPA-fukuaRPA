@@ -196,7 +196,9 @@ def apply_task_type_presentation(row, text):
         row.file_btn.setVisible(True)
         row.file_btn.setText("图")
         row.file_btn.setToolTip(
-            "选择本地图片\n性能建议：尽量截取小而独特的目标图片，少包含背景，可降低CPU匹配压力并减少误识别。\n"
+            "左键：直接框选屏幕目标并自动保存为模板（截图时按 F 可改选本地图片）\n"
+            "右键：打开“框选截图 / 从本地选择图片”菜单\n"
+            "性能建议：尽量截取小而独特的目标图片，少包含背景，可降低CPU匹配压力并减少误识别。\n"
             "安全提示：不要只截纯色或几乎没有纹理的区域，这类图片会被程序拒绝。"
         )
     else:

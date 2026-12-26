@@ -19,6 +19,9 @@ class AuxSettingsForwarderMixin:
     def select_until_condition_image(self, cond_idx):
         return self.until_condition_controller.select_image(cond_idx)
 
+    def capture_until_condition_image(self, cond_idx):
+        return self.until_condition_controller.capture_image(cond_idx)
+
     def start_until_region_pick(self, cond_idx):
         return self.until_condition_controller.start_region_pick(cond_idx)
 
@@ -30,6 +33,9 @@ class AuxSettingsForwarderMixin:
 
     def select_until_overlay_image(self, cond_idx):
         return self.until_condition_controller.select_overlay_image(cond_idx)
+
+    def capture_until_overlay_image(self, cond_idx):
+        return self.until_condition_controller.capture_overlay_image(cond_idx)
 
     def start_until_overlay_rect_pick(self, cond_idx):
         return self.until_condition_controller.start_overlay_rect_pick(cond_idx)

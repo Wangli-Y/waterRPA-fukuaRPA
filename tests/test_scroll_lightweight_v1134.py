@@ -118,7 +118,7 @@ class LightweightScrollTests(QtCallbackGuardMixin, unittest.TestCase):
             with open(image_path, "wb") as handle:
                 handle.write(b"png")
             cases = (
-                ("file", {"type": 1.0, "value": image_path}, "select_file"),
+                ("file", {"type": 1.0, "value": image_path}, "handle_file_button"),
                 (
                     "template",
                     {"type": 1.0, "value": image_path},

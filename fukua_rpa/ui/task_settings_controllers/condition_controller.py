@@ -7,6 +7,11 @@ from ..region_window_manager import region_window_manager
 from ..template_notice import show_transparent_template_warning_once
 
 
+def _clear_until_window(host_obj, idx, expected):
+    if host_obj.until_region_windows.get(idx) is expected:
+        host_obj.until_region_windows.pop(idx, None)
+
+
 class UntilConditionController:
     def __init__(self, dialog):
         self.dialog = dialog
@@ -28,6 +33,8 @@ class UntilConditionController:
             widgets["mode"].setEnabled(checked)
             widgets["image"].setEnabled(checked and needs_image)
             widgets["image_btn"].setEnabled(checked and needs_image)
+            if "image_capture_btn" in widgets:
+                widgets["image_capture_btn"].setEnabled(checked and needs_image)
             widgets["region"].setEnabled(checked)
             widgets["region_btn"].setEnabled(checked)
             widgets["conf"].setEnabled(checked and mode in ["图片出现", "图片消失"])
@@ -52,6 +59,8 @@ class UntilConditionController:
                 if checked and is_overlay:
                     widgets["overlay_image"].setEnabled(True)
                     widgets["overlay_image_btn"].setEnabled(True)
+                    if "overlay_image_capture_btn" in widgets:
+                        widgets["overlay_image_capture_btn"].setEnabled(True)
                     widgets["overlay_rect"].setEnabled(True)
                     widgets["overlay_rect_btn"].setEnabled(True)
                     widgets["overlay_scale"].setEnabled(True)
@@ -72,6 +81,20 @@ class UntilConditionController:
                 host, host.dialog_settings, path
             )
 
+    def capture_image(self, cond_idx):
+        host = self.dialog
+        widgets = host.until_condition_widgets.get(cond_idx)
+        if not widgets:
+            return
+        host.template_capture_session.start(
+            host,
+            ("until_template", cond_idx),
+            base_dir=getattr(host, "base_dir", None),
+            on_saved=lambda ref, w=widgets: w["image"].setText(ref),
+            on_local_file=lambda i=cond_idx: self.select_image(i),
+            use_gray=bool(host.gray_chk.isChecked()) if hasattr(host, "gray_chk") else True,
+        )
+
     def select_overlay_image(self, cond_idx):
         host = self.dialog
         widgets = host.until_condition_widgets.get(cond_idx)
@@ -82,6 +105,20 @@ class UntilConditionController:
         )
         if path:
             widgets["overlay_image"].setText(path)
+
+    def capture_overlay_image(self, cond_idx):
+        host = self.dialog
+        widgets = host.until_condition_widgets.get(cond_idx)
+        if not widgets:
+            return
+        host.template_capture_session.start(
+            host,
+            ("until_overlay_template", cond_idx),
+            base_dir=getattr(host, "base_dir", None),
+            on_saved=lambda ref, w=widgets: w["overlay_image"].setText(ref),
+            on_local_file=lambda i=cond_idx: self.select_overlay_image(i),
+            use_gray=bool(host.gray_chk.isChecked()) if hasattr(host, "gray_chk") else True,
+        )
 
     def start_region_pick(self, cond_idx):
         host = self.dialog
@@ -94,7 +131,7 @@ class UntilConditionController:
         )
         host.until_region_windows[cond_idx] = win
         win.destroyed.connect(
-            lambda *_args, i=cond_idx: host.until_region_windows.pop(i, None)
+            lambda *_args, i=cond_idx, current=win: _clear_until_window(host, i, current)
         )
 
     def start_overlay_rect_pick(self, cond_idx):
@@ -125,7 +162,7 @@ class UntilConditionController:
         )
         host.until_region_windows[cond_idx] = win
         win.destroyed.connect(
-            lambda *_args, i=cond_idx: host.until_region_windows.pop(i, None)
+            lambda *_args, i=cond_idx, current=win: _clear_until_window(host, i, current)
         )
 
     def _on_overlay_rect_selected(self, cond_idx, rect):
@@ -164,7 +201,7 @@ class UntilConditionController:
         )
         host.until_region_windows[cond_idx] = win
         win.destroyed.connect(
-            lambda *_args, i=cond_idx: host.until_region_windows.pop(i, None)
+            lambda *_args, i=cond_idx, current=win: _clear_until_window(host, i, current)
         )
 
     def _on_sub_region_selected(self, cond_idx, rect):

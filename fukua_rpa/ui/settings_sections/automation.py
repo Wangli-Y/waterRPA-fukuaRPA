@@ -339,7 +339,7 @@ def _build_multi_target_section(self, settings_content_layout):
     )
     self.multi_order_combo = NoWheelComboBox()
     self.multi_order_combo.addItems(
-        ["从上到下", "从左到右", "从右到左", "距离鼠标最近优先", "随机顺序"]
+        ["从上到下", "从左到右", "从右到左", "从下到上", "距离鼠标最近优先", "随机顺序"]
     )
     fit_combo_to_contents(self.multi_order_combo)
     multi_settings_row.add_group(

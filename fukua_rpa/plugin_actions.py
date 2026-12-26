@@ -348,7 +348,18 @@ def execute_plugin_action(engine: Any, context: Any) -> str:
         _log(engine, f"<font color='red'>    [插件动作] {step_label}: 插件返回错误 -> {error_text}</font>", True)
         return "error"
 
-    _log(engine, f"    [插件动作] {step_label}: {plugin_id}/{action_id} 执行完成", False)
+    is_stub = (
+        isinstance(response.result, dict)
+        and response.result.get("_host") == "stub"
+    )
+    if is_stub:
+        _log(
+            engine,
+            f"<font color='orange'>    [插件动作] {step_label}: {plugin_id}/{action_id} 当前插件宿主为校验桩模式（仅验证参数与调用链，未执行实际插件代码）</font>",
+            False,
+        )
+    else:
+        _log(engine, f"    [插件动作] {step_label}: {plugin_id}/{action_id} 执行完成", False)
     return "success"
 
 

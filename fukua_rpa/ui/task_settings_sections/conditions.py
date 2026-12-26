@@ -137,7 +137,13 @@ def build_until_conditions(dialog, data, layout):
         image_btn.clicked.connect(
             lambda _=False, i=cond_idx: self.select_until_condition_image(i)
         )
-        row.add_group(image_edit, image_btn)
+        image_capture_btn = QPushButton("框")
+        fit_compact_text_button(image_capture_btn)
+        image_capture_btn.setToolTip("框选屏幕目标并自动保存为条件图片。")
+        image_capture_btn.clicked.connect(
+            lambda _=False, i=cond_idx: self.capture_until_condition_image(i)
+        )
+        row.add_group(image_edit, image_btn, image_capture_btn)
 
         region_edit = QLineEdit(
             str(until_defaults.get(f"until_cond{cond_idx}_region", ""))
@@ -235,7 +241,13 @@ def build_until_conditions(dialog, data, layout):
         overlay_image_btn.clicked.connect(
             lambda _=False, i=cond_idx: self.select_until_overlay_image(i)
         )
-        overlay_row.add_group("小图:", overlay_image_edit, overlay_image_btn)
+        overlay_image_capture_btn = QPushButton("框")
+        fit_compact_text_button(overlay_image_capture_btn)
+        overlay_image_capture_btn.setToolTip("框选屏幕目标并自动保存为覆盖匹配小图。")
+        overlay_image_capture_btn.clicked.connect(
+            lambda _=False, i=cond_idx: self.capture_until_overlay_image(i)
+        )
+        overlay_row.add_group("小图:", overlay_image_edit, overlay_image_btn, overlay_image_capture_btn)
 
         overlay_rect_edit = QLineEdit(
             str(until_defaults.get(f"until_cond{cond_idx}_overlay_rect", ""))
@@ -279,6 +291,7 @@ def build_until_conditions(dialog, data, layout):
             "mode": mode_combo,
             "image": image_edit,
             "image_btn": image_btn,
+            "image_capture_btn": image_capture_btn,
             "region": region_edit,
             "region_btn": region_btn,
             "sub_region_row": sub_region_row,
@@ -291,6 +304,7 @@ def build_until_conditions(dialog, data, layout):
             "overlay_row": overlay_row,
             "overlay_image": overlay_image_edit,
             "overlay_image_btn": overlay_image_btn,
+            "overlay_image_capture_btn": overlay_image_capture_btn,
             "overlay_rect": overlay_rect_edit,
             "overlay_rect_btn": overlay_rect_btn,
             "overlay_scale": overlay_scale_edit,

@@ -238,8 +238,7 @@ class ImageCropDialog(QDialog):
     def _load_image(self):
         self._pixmap = QPixmap(self.image_path)
         if self._pixmap.isNull():
-            self.reject()
-            return
+            raise ValueError(f"图片无法打开或格式不受支持：{self.image_path}")
         self._canvas.set_pixmap(self._pixmap)
 
     def _selection_changed(self, source_rect: QRect):
@@ -280,14 +279,23 @@ class ImageCropDialog(QDialog):
                 dir=dir_name,
             )
             os.close(fd)
+            backup_path = self.image_path + ".bak"
+            backup_created = False
             try:
                 # 备份原文件（.bak 后缀）
-                backup_path = self.image_path + ".bak"
                 with contextlib.suppress(OSError):  # 备份失败不阻止裁剪
                     shutil.copy2(self.image_path, backup_path)
+                    backup_created = True
                 cropped.save(tmp_path)
                 os.replace(tmp_path, self.image_path)
+                if backup_created:
+                    with contextlib.suppress(OSError):
+                        os.remove(backup_path)
             except Exception:
+                if backup_created and not os.path.exists(self.image_path):
+                    with contextlib.suppress(OSError):
+                        shutil.copy2(backup_path, self.image_path)
+                        os.remove(backup_path)
                 if os.path.exists(tmp_path):
                     os.remove(tmp_path)
                 raise

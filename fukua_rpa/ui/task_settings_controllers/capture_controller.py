@@ -3,6 +3,7 @@
 from PySide6.QtWidgets import QMessageBox
 
 from ...task_model import format_region_text
+from ..lifecycle import clear_attribute_if_same
 from ..region_window_manager import region_window_manager
 
 
@@ -40,7 +41,9 @@ class CaptureSettingsController:
         )
         host.capture_region_window = win
         win.destroyed.connect(
-            lambda *_args: setattr(host, "capture_region_window", None)
+            lambda *_args, current=win: clear_attribute_if_same(
+                host, "capture_region_window", current
+            )
         )
 
     def on_region_selected(self, rect):

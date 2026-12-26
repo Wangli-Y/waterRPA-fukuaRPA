@@ -7,6 +7,7 @@ rules decide what is editable/effective; changing the combo must not discard
 settings that may become relevant again. See ADR 0025.
 """
 
+import contextlib
 import logging
 import os
 
@@ -18,6 +19,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
     QLineEdit,
+    QMenu,
     QSlider,
 )
 
@@ -43,7 +45,7 @@ from ..workflow_metadata import normalize_step_note
 # ``from fukua_rpa.ui.task_row import task_drag_summary`` 的既有调用方可用。
 from ..workflow_summary import task_drag_summary
 from . import task_row_metrics as row_metrics
-from .lifecycle import widget_is_alive
+from .lifecycle import safe_close, widget_is_alive
 from .task_row_binding import apply_task_row_data, collect_task_row_data
 from .task_row_controllers import TaskConfigDialogController, TemplateCaptureController
 from .task_row_mixins import (
@@ -84,6 +86,7 @@ class TaskRow(TaskRowConfigCapabilityMixin, TaskRowEditHistoryMixin, TaskRowPick
         self._unsupported_task_payload = None
         self._show_note_display = False
         self._hidden_reveal_effect = None
+        self._active_modal_dialogs = 0
         self.template_region_window = None
         self.template_capture_controller = TemplateCaptureController(self)
         self.config_dialog_controller = TaskConfigDialogController(self)
@@ -517,41 +520,141 @@ class TaskRow(TaskRowConfigCapabilityMixin, TaskRowEditHistoryMixin, TaskRowPick
     def set_data(self, data):
         return apply_task_row_data(self, data)
 
+    def has_active_external_tool(self) -> bool:
+        """Return True while any owned dialog, picker, capture window, or inline editor is active."""
+        for attr in ("config_dialog", "coordinate_picker", "template_region_window"):
+            tool = getattr(self, attr, None)
+            if tool is not None:
+                try:
+                    if tool.isVisible():
+                        return True
+                except RuntimeError:
+                    pass
+        if int(getattr(self, "_active_modal_dialogs", 0) or 0) > 0:
+            return True
+        capture_ctrl = getattr(self, "template_capture_controller", None)
+        is_busy = getattr(capture_ctrl, "is_capture_in_progress", None)
+        if callable(is_busy):
+            try:
+                if is_busy():
+                    return True
+            except RuntimeError:
+                pass
+        try:
+            if getattr(self, "timeline_editor", None) is not None:
+                return True
+        except RuntimeError:
+            pass
+        return False
+
+    def close_external_tools(self) -> None:
+        """Close all floating editors, pickers, and active captures owned by this row."""
+        close_dialog = getattr(self, "close_config_dialog", None)
+        if callable(close_dialog):
+            with contextlib.suppress(RuntimeError):
+                close_dialog()
+        picker = getattr(self, "coordinate_picker", None)
+        if picker is not None:
+            safe_close(picker)
+        capture_ctrl = getattr(self, "template_capture_controller", None)
+        cancel = getattr(capture_ctrl, "cancel", None)
+        if callable(cancel):
+            with contextlib.suppress(RuntimeError):
+                cancel()
+
+    def _notify_external_tool_closed(self) -> None:
+        """Let the parent task list re-evaluate virtualization keep-alive."""
+        parent_item = getattr(self, "parent_item", None)
+        if not widget_is_alive(parent_item):
+            return
+        try:
+            task_list = parent_item.listWidget()
+        except RuntimeError:
+            return
+        release = getattr(task_list, "_release_activation_without_keep", None)
+        if callable(release):
+            release()
+
+    def handle_file_button(self):
+        text = self.type_combo.currentText()
+        if text in ("左键单击", "左键双击", "右键单击", "鼠标悬停"):
+            self.start_template_capture()
+        else:
+            self.select_file()
+
+    def open_file_button_context_menu(self, pos):
+        if self.type_combo.currentText() not in (
+            "左键单击",
+            "左键双击",
+            "右键单击",
+            "鼠标悬停",
+        ):
+            return
+        main_window = self.window()
+        menu_parent = main_window if widget_is_alive(main_window) else self
+        menu = QMenu(menu_parent)
+        capture_action = menu.addAction("框选屏幕截图（默认）")
+        local_action = menu.addAction("从本地文件夹选择图片...")
+        global_pos = self.file_btn.mapToGlobal(pos)
+        self._active_modal_dialogs = int(getattr(self, "_active_modal_dialogs", 0)) + 1
+        try:
+            chosen = menu.exec(global_pos)
+        finally:
+            self._active_modal_dialogs = max(
+                0, int(getattr(self, "_active_modal_dialogs", 0)) - 1
+            )
+            self._notify_external_tool_closed()
+        if not widget_is_alive(self):
+            return
+        if chosen is capture_action:
+            self.start_template_capture()
+        elif chosen is local_action:
+            self.select_file()
+
     def select_file(self):
         cmd_type = self.get_data()["type"]
-        if cmd_type == TASK_TYPE_LAUNCH_APP:
-            path, _ = QFileDialog.getOpenFileName(
-                self,
-                "选择要启动的程序",
-                os.getcwd(),
-                "程序 (*.exe *.com *.bat *.cmd);;所有文件 (*)",
-            )
-            if path:
-                self.commit_external_edit(
-                    "程序文件选择", lambda: self.value_input.setText(path)
+        main_window = self.window()
+        dialog_parent = main_window if widget_is_alive(main_window) else self
+        self._active_modal_dialogs = int(getattr(self, "_active_modal_dialogs", 0)) + 1
+        try:
+            if cmd_type == TASK_TYPE_LAUNCH_APP:
+                path, _ = QFileDialog.getOpenFileName(
+                    dialog_parent,
+                    "选择要启动的程序",
+                    os.getcwd(),
+                    "程序 (*.exe *.com *.bat *.cmd);;所有文件 (*)",
                 )
-        elif cmd_type == TASK_TYPE_DIRECTORY_SELECT:
-            folder = QFileDialog.getExistingDirectory(
-                self, "选择保存文件夹", os.getcwd()
-            )
-            if folder:
-                self.commit_external_edit(
-                    "目录选择", lambda: self.value_input.setText(folder)
-                )
-        else:
-            path, _ = QFileDialog.getOpenFileName(
-                self, "选择", filter="Images (*.png *.jpg *.bmp)"
-            )
-            if path:
-                self.commit_external_edit(
-                    "图片选择", lambda: self.value_input.setText(path)
-                )
-                main_window = self.window()
-                settings = getattr(main_window, "settings", None)
-                if settings is not None:
-                    show_transparent_template_warning_once(
-                        self, settings, path
+                if path and widget_is_alive(self):
+                    self.commit_external_edit(
+                        "程序文件选择", lambda: self.value_input.setText(path)
                     )
+            elif cmd_type == TASK_TYPE_DIRECTORY_SELECT:
+                folder = QFileDialog.getExistingDirectory(
+                    dialog_parent, "选择保存文件夹", os.getcwd()
+                )
+                if folder and widget_is_alive(self):
+                    self.commit_external_edit(
+                        "目录选择", lambda: self.value_input.setText(folder)
+                    )
+            else:
+                path, _ = QFileDialog.getOpenFileName(
+                    dialog_parent, "选择", filter="Images (*.png *.jpg *.bmp)"
+                )
+                if path and widget_is_alive(self):
+                    self.commit_external_edit(
+                        "图片选择", lambda: self.value_input.setText(path)
+                    )
+                    settings = getattr(main_window, "settings", None)
+                    if settings is not None:
+                        show_transparent_template_warning_once(
+                            dialog_parent, settings, path
+                        )
+        finally:
+            self._active_modal_dialogs = max(
+                0, int(getattr(self, "_active_modal_dialogs", 0)) - 1
+            )
+            if widget_is_alive(self):
+                self._notify_external_tool_closed()
 
     def get_data(self):
         return collect_task_row_data(self)

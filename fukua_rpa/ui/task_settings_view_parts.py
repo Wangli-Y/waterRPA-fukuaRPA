@@ -169,6 +169,13 @@ def build_drag_target_section(self, data, layout):
     self.drag_source_img_browse_btn.clicked.connect(
         self.browse_drag_source_img
     )
+    self.drag_source_img_capture_btn = fit_text_button(
+        QPushButton("框选截图"), minimum_width=80
+    )
+    self.drag_source_img_capture_btn.setToolTip("框选屏幕目标并自动保存为拖拽起点图片")
+    self.drag_source_img_capture_btn.clicked.connect(
+        self.capture_drag_source_img
+    )
     self.drag_source_img_clear_btn = QPushButton("清除")
     self.drag_source_img_clear_btn.setFixedWidth(56)
     self.drag_source_img_clear_btn.clicked.connect(self.clear_drag_source_img)
@@ -176,6 +183,7 @@ def build_drag_target_section(self, data, layout):
     drag_source_img_row.add_group(
         self.drag_source_img_edit,
         self.drag_source_img_browse_btn,
+        self.drag_source_img_capture_btn,
         self.drag_source_img_clear_btn,
     )
     # 拖拽起点图片内的点击位置
@@ -221,6 +229,13 @@ def build_drag_target_section(self, data, layout):
     self.drag_target_img_browse_btn.clicked.connect(
         self.browse_drag_target_img
     )
+    self.drag_target_img_capture_btn = fit_text_button(
+        QPushButton("框选截图"), minimum_width=80
+    )
+    self.drag_target_img_capture_btn.setToolTip("框选屏幕目标并自动保存为拖拽终点图片")
+    self.drag_target_img_capture_btn.clicked.connect(
+        self.capture_drag_target_img
+    )
     self.drag_target_img_clear_btn = QPushButton("清除")
     self.drag_target_img_clear_btn.setFixedWidth(56)
     self.drag_target_img_clear_btn.clicked.connect(self.clear_drag_target_img)
@@ -229,6 +244,7 @@ def build_drag_target_section(self, data, layout):
     drag_target_img_row.add_group(
         self.drag_target_img_edit,
         self.drag_target_img_browse_btn,
+        self.drag_target_img_capture_btn,
         self.drag_target_img_clear_btn,
     )
 

@@ -949,6 +949,8 @@ class VisionMatchMixin:
                 return (point["x"],)
             if order == "从右到左":
                 return (-point["x"],)
+            if order == "从下到上":
+                return (-point["y"],)
             return (point["y"],)
 
         secondary = self._secondary_sort_key(secondary_order)
@@ -1015,12 +1017,10 @@ class VisionMatchMixin:
         """Unify native/OpenCV find-all post-processing.
 
         FR-20260809-D4-①: 两处（原生 DLL / OpenCV 回退）对候选目标的维度换算、
-        去重排序、倍率记录与输出塑形逻辑共用。本函数发射的 radius 为常量 8.0
-        （历史值，保留以不改变输出契约、无可观测收益），但 radius 确有消费方：
-        _dedupe_targets / _is_too_close_to_accepted 以 match["radius"] 作为两命中点
-        最小区分像素距离做合并判据（见 :849；单目标路径则为
-        max(4.0, min(w, h) * INDICATOR_RADIUS_RATIO)）。原注释称 radius「无消费方」
-        与 :849 实际消费矛盾，此处修正。
+        去重排序、倍率记录与输出塑形逻辑共用。本函数按
+        ``max(8.0, min(matched_width, matched_height) * INDICATOR_RADIUS_RATIO)``
+        计算 ``radius``（尺寸缺失时回退 8.0），供 ``_dedupe_targets`` /
+        ``_is_too_close_to_accepted`` 作为两命中点的最小区分像素距离判据。
         """
 
         template_width, template_height = self.template_dimensions(img_path)
@@ -1029,13 +1029,21 @@ class VisionMatchMixin:
             matched_width, matched_height = match_input_dimensions(
                 target, template_width, template_height
             )
+            dedupe_radius = (
+                max(
+                    8.0,
+                    min(matched_width, matched_height) * INDICATOR_RADIUS_RATIO,
+                )
+                if matched_width > 0 and matched_height > 0
+                else 8.0
+            )
             target_dicts.append(
                 {
                     "x": float(target[0]),
                     "y": float(target[1]),
                     "scale": float(target[2]),
                     "score": float(target[3]),
-                    "radius": 8.0,
+                    "radius": dedupe_radius,
                     "matched_width": matched_width,
                     "matched_height": matched_height,
                 }

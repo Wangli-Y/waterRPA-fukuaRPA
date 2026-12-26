@@ -23,19 +23,22 @@ from ..multi_image_actions import (
     multi_image_action_value_hint,
     normalize_multi_image_rules,
 )
-from .components import NoWheelComboBox, fit_text_button
-from .lifecycle import safe_close
+from .components import NoWheelComboBox, fit_compact_text_button, fit_text_button
+from .lifecycle import clear_attribute_if_same, safe_close
 from .region_window_manager import region_window_manager
+from .template_capture_service import DialogTemplateCaptureSession
 from .template_notice import show_transparent_template_warning_once
 
 
 class MultiImageActionEditor(QWidget):
     """Keep rule order explicit: the first matching row owns the action."""
 
-    def __init__(self, rules, *, settings, parent=None):
+    def __init__(self, rules, *, settings, parent=None, base_dir=None):
         super().__init__(parent)
         self.settings = settings
+        self.base_dir = base_dir
         self.region_window = None
+        self._template_capture_session = DialogTemplateCaptureSession()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
@@ -95,8 +98,15 @@ class MultiImageActionEditor(QWidget):
         button.setProperty("iconOnly", True)
         button.setToolTip("选择此规则要识别的模板图片")
         button.clicked.connect(lambda: self.select_rule_image(edit))
+        capture_btn = QPushButton("框")
+        fit_compact_text_button(capture_btn)
+        capture_btn.setToolTip("框选屏幕目标并自动保存为规则模板")
+        capture_btn.clicked.connect(
+            lambda _=False, e=edit: self.capture_rule_image(e)
+        )
         layout.addWidget(edit, 1)
         layout.addWidget(button)
+        layout.addWidget(capture_btn)
         container.image_edit = edit
         return container
 
@@ -205,6 +215,15 @@ class MultiImageActionEditor(QWidget):
         edit.setText(path)
         show_transparent_template_warning_once(self, self.settings, path)
 
+    def capture_rule_image(self, edit):
+        self._template_capture_session.start(
+            self,
+            ("multi_image_template", id(edit)),
+            base_dir=getattr(self, "base_dir", None),
+            on_saved=lambda ref, target=edit: target.setText(ref),
+            on_local_file=lambda target=edit: self.select_rule_image(target),
+        )
+
     def pick_selected_region(self):
         row = self.selected_row()
         if row < 0:
@@ -222,7 +241,9 @@ class MultiImageActionEditor(QWidget):
         )
         self.region_window = window
         window.destroyed.connect(
-            lambda *_args: setattr(self, "region_window", None)
+            lambda *_args, current=window: clear_attribute_if_same(
+                self, "region_window", current
+            )
         )
 
     def _apply_picked_region(self, row, rect):
@@ -265,5 +286,8 @@ class MultiImageActionEditor(QWidget):
         # attached by tests or a future refactor). The manager close below is
         # idempotent when the same window is manager-owned.
         safe_close(self.region_window)
-        region_window_manager.close(self, "multi_image_region")
+        capture_session = getattr(self, "_template_capture_session", None)
+        if capture_session is not None:
+            capture_session.close_all()
+        region_window_manager.close_for_host(self)
         self.region_window = None

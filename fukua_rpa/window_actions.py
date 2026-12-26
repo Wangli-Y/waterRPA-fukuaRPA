@@ -41,6 +41,8 @@ def _in_job_object() -> bool:
         import ctypes
 
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.GetCurrentProcess.argtypes = []
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
         kernel32.IsProcessInJob.argtypes = [
             wintypes.HANDLE,
             wintypes.HANDLE,
@@ -49,7 +51,9 @@ def _in_job_object() -> bool:
         kernel32.IsProcessInJob.restype = wintypes.BOOL
         in_job = wintypes.BOOL(False)
         # JobHandle 为 NULL 表示"是否位于任意 Job"。
-        if not kernel32.IsProcessInJob(None, None, ctypes.byref(in_job)):
+        if not kernel32.IsProcessInJob(
+            kernel32.GetCurrentProcess(), None, ctypes.byref(in_job)
+        ):
             return False
         return bool(in_job.value)
     except Exception:  # noqa: BLE001 - 探测失败不阻断启动

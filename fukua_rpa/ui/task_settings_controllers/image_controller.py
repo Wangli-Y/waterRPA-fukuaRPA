@@ -17,6 +17,7 @@ from ...vision.core import (
 )
 from ..image_click_point_dialog import ImageClickPointDialog
 from ..image_mask_dialog import ImageMaskDialog
+from ..lifecycle import clear_attribute_if_same
 from ..region_window_manager import region_window_manager
 from ..task_settings_view import _set_container_enabled_except_help
 
@@ -135,7 +136,9 @@ class ImageSettingsController:
         )
         host.step_region_window = win
         win.destroyed.connect(
-            lambda *_args: setattr(host, "step_region_window", None)
+            lambda *_args, current=win: clear_attribute_if_same(
+                host, "step_region_window", current
+            )
         )
 
     def on_step_region_selected(self, rect):

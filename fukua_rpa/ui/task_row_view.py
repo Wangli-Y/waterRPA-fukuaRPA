@@ -216,8 +216,12 @@ def build_task_row_view(row, delete_callback):
     self.file_btn.setFixedWidth(ACTION_BUTTON_WIDTH)
     self.file_btn.setProperty("iconOnly", True)
     self.file_btn.setProperty("variant", "ghost")
-    self.file_btn.setToolTip("选择图片文件")
-    self.file_btn.clicked.connect(self.select_file)
+    self.file_btn.setToolTip(
+        "左键：直接框选屏幕截图并保存为模板\n右键（或截图时按 F）：从本地文件夹选择图片"
+    )
+    self.file_btn.clicked.connect(self.handle_file_button)
+    self.file_btn.setContextMenuPolicy(Qt.CustomContextMenu)
+    self.file_btn.customContextMenuRequested.connect(self.open_file_button_context_menu)
     self.layout.addWidget(self.file_btn)
 
     self.template_capture_btn = QPushButton("框")

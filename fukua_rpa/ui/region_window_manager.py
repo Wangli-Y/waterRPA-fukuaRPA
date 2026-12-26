@@ -37,20 +37,29 @@ class RegionWindowManager:
         on_selected: Callable | None = None,
         multi_select: bool = False,
         on_closed: Callable | None = None,
+        allow_local_file: bool = False,
+        on_local_file: Callable | None = None,
     ) -> RegionWindow:
         """创建并跟踪一个 ``RegionWindow``，连接选中信号与销毁清理。"""
         from .input_tools import RegionWindow
 
         win = RegionWindow(multi=multi, purpose=purpose, restrict_rect=restrict_rect)
         bucket = self._tracked.setdefault(host, {})
-        bucket[key] = ref(win)
+        weak_win = ref(win)
+        bucket[key] = weak_win
+        if allow_local_file:
+            setter = getattr(win, "set_allow_local_file", None)
+            if callable(setter):
+                setter(True)
+            if on_local_file is not None and hasattr(win, "local_file_requested"):
+                win.local_file_requested.connect(on_local_file)
         if on_selected is not None:
             signal = win.regions_selected if multi_select else win.region_selected
             signal.connect(on_selected)
 
         def _cleanup(*_args: object) -> None:
             bucket_local = self._tracked.get(host)
-            if bucket_local is not None:
+            if bucket_local is not None and bucket_local.get(key) is weak_win:
                 bucket_local.pop(key, None)
             if on_closed is not None:
                 on_closed()

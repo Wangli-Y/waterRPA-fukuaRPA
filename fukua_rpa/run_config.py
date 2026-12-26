@@ -368,6 +368,7 @@ def _parse_multi_target_fields(config: Mapping[str, Any]) -> dict[str, Any]:
         "从上到下",
         "从左到右",
         "从右到左",
+        "从下到上",
         "距离鼠标最近优先",
         "随机顺序",
     ):

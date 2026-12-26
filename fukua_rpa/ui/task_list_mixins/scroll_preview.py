@@ -1609,7 +1609,7 @@ def _action_label(actions, key):
 
 def _action_tooltip(key):
     tips = {
-        "file": "选择图片、程序或保存目录",
+        "file": "左键框选截图模板（截图时按 F 可选本地图）；程序/目录步骤直接浏览",
         "template": "框选屏幕目标并保存为模板",
         "test": "测试当前步骤的图片识别",
         "pick": "选取屏幕坐标、按键、窗口或控件",

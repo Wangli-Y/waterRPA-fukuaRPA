@@ -63,11 +63,13 @@ from ..log_policy import (
     LOG_APPLICATION,
 )
 from ..paths import get_base_dir
+from ..profile_paths import resolve_profile_path
 from ..task_model import parse_coord_step_manual_points
 from .components import enable_work_window_controls
 from .image_click_point_dialog import ImageClickPointDialog, ImageClickPointWidget
 from .lifecycle import safe_close
 from .performance_hooks import schedule_owner_interaction
+from .region_window_manager import region_window_manager
 from .task_settings_binding import collect_task_settings
 from .task_settings_controllers import (
     BackgroundClickSettingsController,
@@ -84,6 +86,7 @@ from .task_settings_forwarders import (
     ImageSettingsForwarderMixin,
 )
 from .task_settings_view import _set_container_enabled_except_help, build_task_settings_view
+from .template_capture_service import DialogTemplateCaptureSession
 
 __all__ = ["ImageClickPointDialog", "ImageClickPointWidget", "TaskConfigDialog", "TaskConfigParams"]
 
@@ -231,6 +234,8 @@ class TaskConfigDialog(
         self.coord_step_max_steps_initial = str(data.get("coord_step_max_steps", "0"))
         self.coord_step_clearing_due_to_count = False
         settings_dir = os.path.abspath(base_dir or get_base_dir())
+        self.base_dir = settings_dir
+        self.template_capture_session = DialogTemplateCaptureSession()
         self.dialog_settings = QSettings(
             os.path.join(settings_dir, "config.ini"), QSettings.IniFormat
         )
@@ -814,13 +819,34 @@ class TaskConfigDialog(
             self.drag_target_img_edit.setText(path)
             self.update_drag_target_ui()
 
+    def capture_drag_target_img(self):
+        self.template_capture_session.start(
+            self,
+            "drag_target_template",
+            base_dir=getattr(self, "base_dir", None),
+            on_saved=lambda ref: (
+                self.drag_target_img_edit.setText(ref),
+                self.update_drag_target_ui(),
+            ),
+            on_local_file=self.browse_drag_target_img,
+            use_gray=bool(self.gray_chk.isChecked()) if hasattr(self, "gray_chk") else True,
+        )
+
     def clear_drag_target_img(self):
         self.drag_target_img_edit.clear()
         self.drag_target_point_edit.clear()
         self.update_drag_target_ui()
 
     def _select_drag_point(self, img_edit, point_edit, missing_msg, refresh):
-        img_path = img_edit.text().strip()
+        raw_path = img_edit.text().strip()
+        try:
+            img_path = (
+                resolve_profile_path(raw_path, getattr(self, "base_dir", None) or get_base_dir())
+                if raw_path
+                else ""
+            )
+        except ValueError:
+            img_path = ""
         if not img_path or not os.path.isfile(img_path):
             from PySide6.QtWidgets import QMessageBox
 
@@ -886,6 +912,19 @@ class TaskConfigDialog(
             self.drag_source_img_edit.setText(path)
             self._update_drag_source_state()
 
+    def capture_drag_source_img(self):
+        self.template_capture_session.start(
+            self,
+            "drag_source_template",
+            base_dir=getattr(self, "base_dir", None),
+            on_saved=lambda ref: (
+                self.drag_source_img_edit.setText(ref),
+                self._update_drag_source_state(),
+            ),
+            on_local_file=self.browse_drag_source_img,
+            use_gray=bool(self.gray_chk.isChecked()) if hasattr(self, "gray_chk") else True,
+        )
+
     def clear_drag_source_img(self):
         self.drag_source_img_edit.clear()
         self.drag_source_point_edit.clear()
@@ -938,6 +977,10 @@ class TaskConfigDialog(
         safe_close(getattr(self, "capture_region_window", None))
         for win in list(getattr(self, "until_region_windows", {}).values()):
             safe_close(win)
+        capture_session = getattr(self, "template_capture_session", None)
+        if capture_session is not None:
+            capture_session.close_all()
+        region_window_manager.close_for_host(self)
         editor = getattr(self, "multi_image_action_editor", None)
         if editor is not None:
             editor.close_tools()

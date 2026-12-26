@@ -27,6 +27,7 @@ def build_multi_image_section(dialog, data, layout):
         data.get("multi_image_actions", []),
         settings=self.dialog_settings,
         parent=self,
+        base_dir=getattr(self, "base_dir", None),
     )
     section_layout.addWidget(self.multi_image_action_editor)
     self.multi_image_section.set_content_layout(section_layout)

@@ -15,6 +15,7 @@ from ...log_policy import (
 from ...logging_service import flush_logs, write_log
 from ...privacy import private_error_text, safe_error_name
 from ..lifecycle import safe_close, schedule_widget_callback
+from ..region_window_manager import region_window_manager
 
 if TYPE_CHECKING:
     from PySide6.QtWidgets import QMessageBox
@@ -139,6 +140,20 @@ class ShutdownController:
             safe_close(settings_dialog)
             safe_close(getattr(host, "_auto_clicker_window", None))
             host.close_all_task_config_dialogs()
+            task_list = getattr(host, "task_list", None)
+            if task_list is not None:
+                for row_index in range(task_list.count()):
+                    item = task_list.item(row_index)
+                    widget = task_list.itemWidget(item) if item is not None else None
+                    close_tools = (
+                        getattr(widget, "close_external_tools", None)
+                        if widget is not None
+                        else None
+                    )
+                    if callable(close_tools):
+                        with contextlib.suppress(RuntimeError):
+                            close_tools()
+            region_window_manager.close_all()
             for picker in list(
                 getattr(host, "mapping_pickers", {}).values()
             ):

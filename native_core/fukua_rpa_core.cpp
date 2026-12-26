@@ -308,6 +308,7 @@ static int poll_desktop_duplications(
         }
 
         bool output_changed = false;
+        bool has_metadata_rects = false;
         UINT required = 0;
         if (frame_info.TotalMetadataBufferSize > 0) {
             target.duplication->GetFrameDirtyRects(0, nullptr, &required);
@@ -319,6 +320,9 @@ static int poll_desktop_duplications(
                     &required
                 ))) {
                     const int count = static_cast<int>(required / sizeof(RECT));
+                    if (count > 0) {
+                        has_metadata_rects = true;
+                    }
                     const RECT* rects = reinterpret_cast<const RECT*>(buffer.data());
                     for (int index = 0; index < count; ++index) {
                         RECT changed = rects[index];
@@ -344,6 +348,9 @@ static int poll_desktop_duplications(
                     const int count = static_cast<int>(
                         required / sizeof(DXGI_OUTDUPL_MOVE_RECT)
                     );
+                    if (count > 0) {
+                        has_metadata_rects = true;
+                    }
                     const DXGI_OUTDUPL_MOVE_RECT* rects =
                         reinterpret_cast<const DXGI_OUTDUPL_MOVE_RECT*>(
                             buffer.data()
@@ -361,7 +368,7 @@ static int poll_desktop_duplications(
                 }
             }
         }
-        if (!output_changed && frame_info.LastPresentTime.QuadPart != 0) {
+        if (!output_changed && !has_metadata_rects && frame_info.LastPresentTime.QuadPart != 0) {
             output_changed = change_is_watched(
                 target.desktop, regions, region_count
             );

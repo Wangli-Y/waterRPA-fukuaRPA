@@ -148,8 +148,20 @@ class TaskRowPickerMixin:
                 backend.close()
 
     def start_key_capture(self):
-        dialog = KeyCaptureDialog(self, "录入系统按键")
-        if dialog.exec() == QDialog.Accepted and dialog.captured_text:
+        main_window = self.window()
+        dialog_parent = main_window if widget_is_alive(main_window) else self
+        dialog = KeyCaptureDialog(dialog_parent, "录入系统按键")
+        self._active_modal_dialogs = int(getattr(self, "_active_modal_dialogs", 0)) + 1
+        try:
+            accepted = dialog.exec() == QDialog.Accepted
+        finally:
+            self._active_modal_dialogs = max(
+                0, int(getattr(self, "_active_modal_dialogs", 0)) - 1
+            )
+            notify = getattr(self, "_notify_external_tool_closed", None)
+            if callable(notify) and widget_is_alive(self):
+                notify()
+        if accepted and dialog.captured_text and widget_is_alive(self):
             self.commit_external_edit(
                 "按键录入",
                 lambda: self.value_input.setText(dialog.captured_text),

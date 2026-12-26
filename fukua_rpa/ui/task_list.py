@@ -518,7 +518,7 @@ class DraggableListWidget(DragGestureMixin, VirtualizationMixin, QListWidget):
         if widget is None:
             return
         callbacks = {
-            "file": "select_file",
+            "file": "handle_file_button",
             "template": "start_template_capture",
             "test": "test_image_recognition",
             "pick": "handle_pick_button",
@@ -598,9 +598,13 @@ class DraggableListWidget(DragGestureMixin, VirtualizationMixin, QListWidget):
         if item is self.active_timeline_editor_item():
             self.close_timeline_editor()
         try:
-            close = getattr(widget, "close_config_dialog", None)
-            if callable(close):
-                close()
+            close_tools = getattr(widget, "close_external_tools", None)
+            if callable(close_tools):
+                close_tools()
+            else:
+                close = getattr(widget, "close_config_dialog", None)
+                if callable(close):
+                    close()
         except RuntimeError:
             pass  # C++ object already deleted; nothing left to close.
         # 与 virtualization 去物化路径一致：分离前把行数据写回 item，避免
@@ -888,21 +892,49 @@ class DraggableListWidget(DragGestureMixin, VirtualizationMixin, QListWidget):
             if widget is None:
                 self._activated_row_items.pop(key, None)
                 continue
-            dialog = getattr(widget, "config_dialog", None)
-            picker = getattr(widget, "coordinate_picker", None)
+            keeps_focus = bool(
+                focus is not None and (focus is widget or widget.isAncestorOf(focus))
+            )
+            has_tool = getattr(widget, "has_active_external_tool", None)
+            if callable(has_tool):
+                try:
+                    keeps_tool = bool(has_tool())
+                except RuntimeError:
+                    keeps_tool = False
+            else:
+                keeps_tool = False
+                for attr in ("config_dialog", "coordinate_picker", "template_region_window"):
+                    tool = getattr(widget, attr, None)
+                    if tool is not None:
+                        try:
+                            if tool.isVisible():
+                                keeps_tool = True
+                                break
+                        except RuntimeError:
+                            pass
+                if not keeps_tool and int(getattr(widget, "_active_modal_dialogs", 0) or 0) > 0:
+                    keeps_tool = True
+                if not keeps_tool:
+                    capture_ctrl = getattr(widget, "template_capture_controller", None)
+                    capture_busy = getattr(capture_ctrl, "is_capture_in_progress", None)
+                    if callable(capture_busy):
+                        try:
+                            keeps_tool = bool(capture_busy())
+                        except RuntimeError:
+                            keeps_tool = False
+                if not keeps_tool:
+                    try:
+                        keeps_tool = bool(
+                            hasattr(widget, "timeline_editor")
+                            and widget.timeline_editor is not None
+                        )
+                    except RuntimeError:
+                        keeps_tool = False
             keeps = bool(
-                (focus is not None and (focus is widget or widget.isAncestorOf(focus)))
-                or (dialog is not None and dialog.isVisible())
-                or (picker is not None and picker.isVisible())
+                keeps_focus
+                or keeps_tool
                 or item is self.active_timeline_editor_item()
             )
-            try:
-                keeps = keeps or bool(
-                    hasattr(widget, "timeline_editor")
-                    and widget.timeline_editor is not None
-                )
-            except RuntimeError:
-                keeps = False
             if not keeps:
                 self._activated_row_items.pop(key, None)
                 self.schedule_virtual_refresh()

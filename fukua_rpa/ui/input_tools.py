@@ -4,6 +4,7 @@
 import contextlib
 import ctypes
 import logging
+import math
 import threading
 import time
 from ctypes import wintypes
@@ -159,6 +160,7 @@ _configure_gdi_capture_signatures()
 class RegionWindow(QWidget):
     region_selected = Signal(tuple)
     regions_selected = Signal(list)
+    local_file_requested = Signal()
 
     PURPOSE_COPY = {
         "recognition": (
@@ -189,6 +191,8 @@ class RegionWindow(QWidget):
         self.setFocusPolicy(Qt.StrongFocus)
         self.multi = multi
         self.purpose = purpose if purpose in self.PURPOSE_COPY else "recognition"
+        self._allow_local_file = False
+        self.last_captured_image = None
 
         self.screen_mapper = ScreenCoordinateMapper()
 
@@ -502,7 +506,83 @@ class RegionWindow(QWidget):
     def instruction_title(self):
         return self.PURPOSE_COPY[self.purpose][0]
 
+    def set_allow_local_file(self, enabled: bool) -> None:
+        self._allow_local_file = bool(enabled)
+        self.update()
+
+    def local_file_button_rect(self) -> QRect:
+        if not self._allow_local_file:
+            return QRect()
+        label = "从本地文件夹选择图片 (F)"
+        font = _scaled_arial(11, weight=QFont.DemiBold)
+        metrics = QFontMetrics(font)
+        pad_x = max(16, int(round(20 * _ui_scale())))
+        pad_y = max(8, int(round(9 * _ui_scale())))
+        width = metrics.horizontalAdvance(label) + pad_x * 2
+        height = metrics.height() + pad_y * 2
+        width = min(width, max(120, self.width() - 32))
+        x = max(16, (self.width() - width) // 2)
+        y = max(12, int(round(18 * _ui_scale())))
+        return QRect(x, y, width, height)
+
+    def _draw_local_file_button(self, painter):
+        if not self._allow_local_file:
+            return
+        rect = self.local_file_button_rect()
+        if not rect.isValid():
+            return
+        shadow = rect.translated(0, 4)
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QColor(*INPUT_PANEL_SHADOW))
+        painter.drawRoundedRect(shadow, 7, 7)
+        painter.setBrush(QColor(*INPUT_PANEL_BG))
+        painter.setPen(QPen(QColor(*INPUT_PANEL_ACCENT), 2))
+        painter.drawRoundedRect(rect, 7, 7)
+        self._set_font(painter, self.font(), 11, QFont.DemiBold)
+        painter.setPen(QColor(*INPUT_PANEL_TITLE))
+        painter.drawText(rect, Qt.AlignCenter, "从本地文件夹选择图片 (F)")
+
+    def crop_frozen_image(self, rect: QRect):
+        """Crop a detached QImage from the frozen desktop snapshot for rect."""
+        bg = self._background
+        if bg is None or bg.isNull() or not rect.isValid():
+            return None
+        bg_rect = bg.rect()
+        if bg_rect.width() <= 0 or bg_rect.height() <= 0:
+            return None
+        if self._physical_origin is not None:
+            crop = rect.normalized().intersected(bg_rect)
+        else:
+            widget_rect = self.rect()
+            if widget_rect.width() <= 0 or widget_rect.height() <= 0:
+                return None
+            norm = rect.normalized().intersected(widget_rect)
+            if not norm.isValid():
+                return None
+            sx = bg_rect.width() / float(widget_rect.width())
+            sy = bg_rect.height() / float(widget_rect.height())
+            x0 = max(0, min(int(math.floor(norm.x() * sx)), bg_rect.width() - 1))
+            y0 = max(0, min(int(math.floor(norm.y() * sy)), bg_rect.height() - 1))
+            x1 = max(
+                x0 + 1,
+                min(int(math.ceil((norm.x() + norm.width()) * sx)), bg_rect.width()),
+            )
+            y1 = max(
+                y0 + 1,
+                min(int(math.ceil((norm.y() + norm.height()) * sy)), bg_rect.height()),
+            )
+            crop = QRect(x0, y0, x1 - x0, y1 - y0)
+        if not crop.isValid() or crop.width() < 1 or crop.height() < 1:
+            return None
+        image = bg.copy(crop).toImage().copy()
+        return None if image.isNull() else image
+
     def instruction_lines(self):
+        if self.purpose == "template" and self._allow_local_file:
+            return (
+                "按住左键拖动，框出要识别的目标并自动保存为模板",
+                "按 F 或点顶部按钮从本地选图 · 右键或 Esc 取消",
+            )
         primary = self.PURPOSE_COPY[self.purpose][1]
         if self.multi:
             return (
@@ -728,10 +808,17 @@ class RegionWindow(QWidget):
                 active=rect is self.selection_rect,
             )
         self._draw_instruction_panel(painter)
+        self._draw_local_file_button(painter)
         self._draw_cursor_position(painter)
 
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
+            if self._allow_local_file and self.local_file_button_rect().contains(event.pos()):
+                self.hide()
+                self.local_file_requested.emit()
+                self.close()
+                event.accept()
+                return
             self.start_point = self._clamped_to_restrict(event.pos())
             self.selection_rect = QRect()
             self.update()
@@ -752,7 +839,8 @@ class RegionWindow(QWidget):
     def mouseReleaseEvent(self, event):
         if event.button() == Qt.LeftButton and self.start_point:
             rect = self.selection_rect
-            if rect.width() > 10 and rect.height() > 10:
+            min_edge = 4 if self.purpose == "template" else 10
+            if rect.width() > min_edge and rect.height() > min_edge:
                 if self.multi:
                     self.selections.append(QRect(rect))
                     self.selection_rect = QRect()
@@ -760,6 +848,7 @@ class RegionWindow(QWidget):
                     self.end_point = None
                     self.update()
                 else:
+                    self.last_captured_image = self.crop_frozen_image(rect)
                     self.region_selected.emit(self.physical_rect(rect))
                     self.close()
                     return
@@ -769,6 +858,18 @@ class RegionWindow(QWidget):
             self.update()
 
     def keyPressEvent(self, event):
+        if self._allow_local_file and (
+            event.key() == Qt.Key_F
+            or (
+                event.key() == Qt.Key_O
+                and bool(event.modifiers() & Qt.ControlModifier)
+            )
+        ):
+            self.hide()
+            self.local_file_requested.emit()
+            self.close()
+            event.accept()
+            return
         if event.key() == Qt.Key_Escape:
             if self.multi and self.selections:
                 self.regions_selected.emit(

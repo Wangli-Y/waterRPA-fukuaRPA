@@ -492,6 +492,28 @@ class VirtualizationMixin:
                     keeps_picker = bool(picker is not None and picker.isVisible())
                 except RuntimeError:
                     keeps_picker = False
+                has_tool = getattr(widget, "has_active_external_tool", None)
+                if callable(has_tool):
+                    try:
+                        keeps_external_tool = bool(has_tool())
+                    except RuntimeError:
+                        keeps_external_tool = False
+                else:
+                    region_win = getattr(widget, "template_region_window", None)
+                    try:
+                        keeps_region = bool(
+                            region_win is not None and region_win.isVisible()
+                        )
+                    except RuntimeError:
+                        keeps_region = False
+                    keeps_modal = int(getattr(widget, "_active_modal_dialogs", 0) or 0) > 0
+                    capture_ctrl = getattr(widget, "template_capture_controller", None)
+                    capture_busy = getattr(capture_ctrl, "is_capture_in_progress", None)
+                    try:
+                        keeps_capture = bool(capture_busy()) if callable(capture_busy) else False
+                    except RuntimeError:
+                        keeps_capture = False
+                    keeps_external_tool = keeps_region or keeps_modal or keeps_capture
                 keeps_focus = bool(
                     focus is not None
                     and (focus is widget or widget.isAncestorOf(focus))
@@ -500,7 +522,13 @@ class VirtualizationMixin:
                 # keep_set（拖动期冻结的 _last_target_materialized）仅用于扩大
                 # scan 候选范围以便及时回写，绝不是保活理由——否则滚走的旧行
                 # 会一直不被回收（v1.1.19 曾误加导致回归，已修正）。
-                if row in target or keeps_dialog or keeps_picker or keeps_focus:
+                if (
+                    row in target
+                    or keeps_dialog
+                    or keeps_picker
+                    or keeps_focus
+                    or keeps_external_tool
+                ):
                     continue
                 # INVARIANT：回收前必须完成草稿回写，草稿不丢。轻量预览不改写
                 # item.text()，也不与已物化控件的 item.text() 竞争。
