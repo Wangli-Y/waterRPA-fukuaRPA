@@ -160,6 +160,7 @@ SUITES = {
         # test_every_test_module_belongs_to_an_impact_suite 门禁恒红且定向漏测。
         "tests.test_review_20261204_005_row_appearance",
         "tests.test_review_20261204_006_icon_test_button",
+        "tests.test_capture_and_bugfixes_v1151",
     ),
     "workflow": (
         "tests.test_advanced_image_actions",
@@ -209,6 +210,7 @@ SUITES = {
         "tests.test_profile_switch_undo_fr901",
         "tests.test_missed_ask_prompt_frb0104",
         "tests.test_current_step_search_and_overlays",
+        "tests.test_capture_and_bugfixes_v1151",
     ),
     "runner": (
         "tests.test_runner_isolation",
@@ -259,6 +261,7 @@ SUITES = {
         # ``vision/core.py`` 选中 ("performance", "vision")，故登记在本组——
         # ABI 不一致会让 ctypes 抛 TypeError 并逃逸「回退 OpenCV」契约。
         "tests.test_vision_native_abi_arity",
+        "tests.test_capture_and_bugfixes_v1151",
     ),
     "input": (
         "tests.test_advanced_image_actions",

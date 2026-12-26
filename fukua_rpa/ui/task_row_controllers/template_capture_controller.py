@@ -168,10 +168,13 @@ class TemplateCaptureController:
 
     def _on_local_file_requested(self):
         self._awaiting_delayed_save = False
-        self._capture_in_progress = False
-        self._restore_hidden_windows(raise_owner=True)
-        if widget_is_alive(self.row):
-            self.row.select_file()
+        try:
+            self._restore_hidden_windows(raise_owner=True)
+            if widget_is_alive(self.row):
+                self.row.select_file()
+        finally:
+            self._capture_in_progress = False
+            self._notify_row_idle()
 
     def clear_window(self, expected_window=None, *_args):
         """Clear the region window reference, with identity check when provided."""

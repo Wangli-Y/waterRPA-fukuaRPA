@@ -40,7 +40,11 @@ def hide_app_windows_for_capture(exclude_widgets=()) -> list[tuple[Any, float]]:
         if type(widget).__name__ == "RegionWindow":
             continue
         try:
-            if not widget.isVisible() or not _is_regular_window(widget):
+            if (
+                not widget.isVisible()
+                or (hasattr(widget, "isMinimized") and widget.isMinimized())
+                or not _is_regular_window(widget)
+            ):
                 continue
             opacity = float(widget.windowOpacity())
             if opacity <= 0.0:
@@ -66,8 +70,11 @@ def restore_app_windows_after_capture(saved, raise_window=None) -> None:
             widget.setWindowOpacity(float(opacity))
     if raise_window is not None and widget_is_alive(raise_window):
         with contextlib.suppress(RuntimeError):
-            raise_window.raise_()
-            raise_window.activateWindow()
+            target = raise_window.window() if hasattr(raise_window, "window") else raise_window
+            if target is None or not widget_is_alive(target):
+                target = raise_window
+            target.raise_()
+            target.activateWindow()
 
 
 def reserve_template_png_path(base_dir: str) -> str:

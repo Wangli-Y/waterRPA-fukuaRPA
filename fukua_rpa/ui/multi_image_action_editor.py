@@ -24,7 +24,7 @@ from ..multi_image_actions import (
     normalize_multi_image_rules,
 )
 from .components import NoWheelComboBox, fit_compact_text_button, fit_text_button
-from .lifecycle import clear_attribute_if_same, safe_close
+from .lifecycle import clear_attribute_if_same, safe_close, widget_is_alive
 from .region_window_manager import region_window_manager
 from .template_capture_service import DialogTemplateCaptureSession
 from .template_notice import show_transparent_template_warning_once
@@ -220,8 +220,12 @@ class MultiImageActionEditor(QWidget):
             self,
             ("multi_image_template", id(edit)),
             base_dir=getattr(self, "base_dir", None),
-            on_saved=lambda ref, target=edit: target.setText(ref),
-            on_local_file=lambda target=edit: self.select_rule_image(target),
+            on_saved=lambda ref, target=edit: (
+                target.setText(ref) if widget_is_alive(target) else None
+            ),
+            on_local_file=lambda target=edit: (
+                self.select_rule_image(target) if widget_is_alive(target) else None
+            ),
         )
 
     def pick_selected_region(self):

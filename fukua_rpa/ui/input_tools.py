@@ -510,6 +510,29 @@ class RegionWindow(QWidget):
         self._allow_local_file = bool(enabled)
         self.update()
 
+    def _primary_screen_local_rect(self) -> QRect:
+        widget_rect = self.rect()
+        if self._physical_origin is not None:
+            ox, oy = self._physical_origin
+            try:
+                pw = int(user32.GetSystemMetrics(0))
+                ph = int(user32.GetSystemMetrics(1))
+                candidate = QRect(-ox, -oy, pw, ph).intersected(widget_rect)
+                if candidate.isValid() and candidate.width() >= 160 and candidate.height() >= 80:
+                    return candidate
+            except Exception:
+                pass
+        else:
+            screen = QApplication.primaryScreen()
+            if screen is not None:
+                origin = self.screen_mapper.virtual_rect.topLeft()
+                candidate = screen.geometry().translated(-origin.x(), -origin.y()).intersected(
+                    widget_rect
+                )
+                if candidate.isValid() and candidate.width() >= 160 and candidate.height() >= 80:
+                    return candidate
+        return widget_rect
+
     def local_file_button_rect(self) -> QRect:
         if not self._allow_local_file:
             return QRect()
@@ -518,11 +541,12 @@ class RegionWindow(QWidget):
         metrics = QFontMetrics(font)
         pad_x = max(16, int(round(20 * _ui_scale())))
         pad_y = max(8, int(round(9 * _ui_scale())))
+        anchor = self._primary_screen_local_rect()
         width = metrics.horizontalAdvance(label) + pad_x * 2
         height = metrics.height() + pad_y * 2
-        width = min(width, max(120, self.width() - 32))
-        x = max(16, (self.width() - width) // 2)
-        y = max(12, int(round(18 * _ui_scale())))
+        width = min(width, max(120, anchor.width() - 32))
+        x = anchor.left() + max(16, (anchor.width() - width) // 2)
+        y = anchor.top() + max(12, int(round(18 * _ui_scale())))
         return QRect(x, y, width, height)
 
     def _draw_local_file_button(self, painter):
@@ -832,6 +856,12 @@ class RegionWindow(QWidget):
         if self.start_point:
             self.end_point = self._clamped_to_restrict(event.pos())
             self.selection_rect = QRect(self.start_point, self.end_point).normalized()
+        elif self._allow_local_file:
+            self.setCursor(
+                Qt.PointingHandCursor
+                if self.local_file_button_rect().contains(event.pos())
+                else Qt.CrossCursor
+            )
         # Qt coalesces multiple update() calls within the same event loop
         # iteration into a single repaint, so this does not cause per-pixel redraws.
         self.update()

@@ -224,6 +224,7 @@ def _build_qt_stubs():
     qtwidgets.QFileDialog = type("QFileDialog", (), {})
     qtwidgets.QFrame = _FakeWidget
     qtwidgets.QHBoxLayout = type("QHBoxLayout", (), {})
+    qtwidgets.QHeaderView = type("QHeaderView", (), {"Stretch": 1, "ResizeToContents": 3})
     qtwidgets.QLabel = _FakeWidget
     qtwidgets.QLineEdit = _FakeWidget
     qtwidgets.QListWidget = _FakeWidget
@@ -232,6 +233,7 @@ def _build_qt_stubs():
     qtwidgets.QPushButton = _FakeWidget
     qtwidgets.QSlider = _FakeWidget
     qtwidgets.QStyleOptionViewItem = type("QStyleOptionViewItem", (), {})
+    qtwidgets.QTableWidget = _FakeWidget
     qtwidgets.QVBoxLayout = type("QVBoxLayout", (), {})
     qtwidgets.QWidget = _FakeWidget
 
@@ -733,10 +735,12 @@ def test_window_actions_in_job_object_passes_current_process_handle(monkeypatch)
     win32_stub.WNDENUMPROC = object
     win32_stub.get_window_title = lambda _hwnd: ""
     win32_stub.user32 = SimpleNamespace()
-    monkeypatch.setitem(sys.modules, "fukua_rpa.win32_api", win32_stub)
-    monkeypatch.delitem(sys.modules, "fukua_rpa.window_actions", raising=False)
-
-    wa = importlib.import_module("fukua_rpa.window_actions")
+    wa = _load_module(
+        "fukua_rpa.window_actions",
+        "fukua_rpa/window_actions.py",
+        monkeypatch=monkeypatch,
+        extra_modules={"fukua_rpa.win32_api": win32_stub},
+    )
 
     calls = []
 
@@ -776,16 +780,36 @@ def test_match_radius_scales_and_bottom_to_top_sort_and_run_config(monkeypatch):
     _ensure_pil(monkeypatch)
     pyautogui_stub = types.ModuleType("fukua_rpa.pyautogui_runtime")
     pyautogui_stub.pyautogui = SimpleNamespace()
-    monkeypatch.setitem(sys.modules, "fukua_rpa.pyautogui_runtime", pyautogui_stub)
     vision_core_stub = types.ModuleType("fukua_rpa.vision.core")
     vision_core_stub.NATIVE_RESULT_CANCELLED = -1
     vision_core_stub.NATIVE_RESULT_WORK_BUDGET = -2
     vision_core_stub.build_scale_values = lambda *_a, **_k: [1.0]
-    monkeypatch.setitem(sys.modules, "fukua_rpa.vision.core", vision_core_stub)
-    monkeypatch.delitem(sys.modules, "fukua_rpa.vision.match", raising=False)
-
-    match_mod = importlib.import_module("fukua_rpa.vision.match")
-    run_config_mod = importlib.import_module("fukua_rpa.run_config")
+    shared_mod = _load_module(
+        "fukua_rpa.vision.shared",
+        "fukua_rpa/vision/shared.py",
+        monkeypatch=monkeypatch,
+        extra_modules={
+            "fukua_rpa.pyautogui_runtime": pyautogui_stub,
+            "fukua_rpa.vision.core": vision_core_stub,
+        },
+    )
+    extra = {
+        "fukua_rpa.pyautogui_runtime": pyautogui_stub,
+        "fukua_rpa.vision.core": vision_core_stub,
+        "fukua_rpa.vision.shared": shared_mod,
+    }
+    match_mod = _load_module(
+        "fukua_rpa.vision.match",
+        "fukua_rpa/vision/match.py",
+        monkeypatch=monkeypatch,
+        extra_modules=extra,
+    )
+    run_config_mod = _load_module(
+        "fukua_rpa.run_config",
+        "fukua_rpa/run_config.py",
+        monkeypatch=monkeypatch,
+        extra_modules=extra,
+    )
 
     class _Matcher(match_mod.VisionMatchMixin):
         def __init__(self, order="从上到下"):
@@ -1124,3 +1148,194 @@ def test_dialog_template_capture_session_ignores_stale_destroyed(monkeypatch, tm
     assert len(restored) == 2
     assert restored[1][0] == [("win-2", 1.0)]
     assert "drag_source" not in session._windows
+
+
+def test_template_capture_service_skips_minimized_and_raises_top_level(monkeypatch):
+    raised = []
+
+    class _FakeTopWindow(_FakeWidget):
+        def __init__(self, *, visible=True, minimized=False, opacity=1.0):
+            super().__init__()
+            self._visible = visible
+            self._minimized = minimized
+            self._opacity = opacity
+
+        def windowFlags(self):
+            return 0
+
+        def isMinimized(self):
+            return self._minimized
+
+        def windowOpacity(self):
+            return self._opacity
+
+        def setWindowOpacity(self, val):
+            self._opacity = val
+
+        def window(self):
+            return self
+
+        def raise_(self):
+            raised.append("raise")
+
+        def activateWindow(self):
+            raised.append("activate")
+
+    class _FakeChildWidget(_FakeWidget):
+        def __init__(self, top):
+            super().__init__()
+            self._top = top
+
+        def window(self):
+            return self._top
+
+    top_normal = _FakeTopWindow(visible=True, minimized=False, opacity=0.9)
+    top_minimized = _FakeTopWindow(visible=True, minimized=True, opacity=1.0)
+    child = _FakeChildWidget(top_normal)
+
+    lifecycle = types.ModuleType("fukua_rpa.ui.lifecycle")
+    lifecycle.safe_close = lambda _w: None
+    lifecycle.schedule_widget_callback = lambda *_a: None
+    lifecycle.widget_is_alive = lambda w: w is not None
+
+    rwm = types.ModuleType("fukua_rpa.ui.region_window_manager")
+    rwm.region_window_manager = SimpleNamespace(open=lambda **_k: None, close=lambda *_a: None)
+
+    service_mod = _load_module(
+        "fukua_rpa.ui.template_capture_service",
+        "fukua_rpa/ui/template_capture_service.py",
+        monkeypatch=monkeypatch,
+        extra_modules={
+            "fukua_rpa.ui.lifecycle": lifecycle,
+            "fukua_rpa.ui.region_window_manager": rwm,
+        },
+    )
+
+    fake_app = SimpleNamespace(
+        topLevelWidgets=lambda: [top_normal, top_minimized],
+        processEvents=lambda: None,
+    )
+    monkeypatch.setattr(service_mod.QApplication, "instance", classmethod(lambda _cls: fake_app))
+
+    saved = service_mod.hide_app_windows_for_capture()
+    assert saved == [(top_normal, 0.9)]
+    assert top_normal._opacity == 0.0
+    assert top_minimized._opacity == 1.0
+
+    service_mod.restore_app_windows_after_capture(saved, raise_window=child)
+    assert top_normal._opacity == 0.9
+    assert raised == ["raise", "activate"]
+
+
+def test_multi_image_capture_rule_image_guards_dead_edit(monkeypatch):
+    alive = {"flag": False}
+    calls = []
+
+    def _stub_mod(name, **attrs):
+        m = types.ModuleType(name)
+        for k, v in attrs.items():
+            setattr(m, k, v)
+        return m
+
+    editor_mod = _load_module(
+        "fukua_rpa.ui.multi_image_action_editor",
+        "fukua_rpa/ui/multi_image_action_editor.py",
+        monkeypatch=monkeypatch,
+        extra_modules={
+            "fukua_rpa.ui.components": _stub_mod(
+                "fukua_rpa.ui.components",
+                NoWheelComboBox=object,
+                fit_compact_text_button=lambda b: b,
+                fit_text_button=lambda b, *_a: b,
+            ),
+            "fukua_rpa.ui.lifecycle": _stub_mod(
+                "fukua_rpa.ui.lifecycle",
+                clear_attribute_if_same=lambda *_a: None,
+                safe_close=lambda _w: None,
+                widget_is_alive=lambda _w: alive["flag"],
+            ),
+            "fukua_rpa.ui.region_window_manager": _stub_mod(
+                "fukua_rpa.ui.region_window_manager",
+                region_window_manager=SimpleNamespace(),
+            ),
+            "fukua_rpa.ui.template_capture_service": _stub_mod(
+                "fukua_rpa.ui.template_capture_service",
+                DialogTemplateCaptureSession=object,
+            ),
+            "fukua_rpa.ui.template_notice": _stub_mod(
+                "fukua_rpa.ui.template_notice",
+                show_transparent_template_warning_once=lambda *_a: None,
+            ),
+        },
+    )
+
+    captured = {}
+    editor = editor_mod.MultiImageActionEditor.__new__(editor_mod.MultiImageActionEditor)
+    editor.base_dir = "/tmp"
+    editor._template_capture_session = SimpleNamespace(
+        start=lambda _host, _key, **kwargs: captured.update(kwargs)
+    )
+    editor.select_rule_image = lambda target: calls.append(("select", target))
+    edit = SimpleNamespace(setText=lambda val: calls.append(("setText", val)))
+
+    editor.capture_rule_image(edit)
+    captured["on_saved"]("fukua-data://templates/a.png")
+    captured["on_local_file"]()
+    assert calls == []
+
+    alive["flag"] = True
+    captured["on_saved"]("fukua-data://templates/b.png")
+    captured["on_local_file"]()
+    assert calls == [("setText", "fukua-data://templates/b.png"), ("select", edit)]
+
+
+def test_local_file_requested_keeps_capture_busy_until_dialog_closes(monkeypatch):
+    def _stub_mod(name, **attrs):
+        m = types.ModuleType(name)
+        for k, v in attrs.items():
+            setattr(m, k, v)
+        return m
+
+    ctrl_mod = _load_module(
+        "fukua_rpa.ui.task_row_controllers.template_capture_controller",
+        "fukua_rpa/ui/task_row_controllers/template_capture_controller.py",
+        monkeypatch=monkeypatch,
+        extra_modules={
+            "fukua_rpa.ui.lifecycle": _stub_mod(
+                "fukua_rpa.ui.lifecycle",
+                safe_close=lambda _w: None,
+                schedule_widget_callback=lambda *_a: None,
+                widget_is_alive=lambda w: w is not None,
+            ),
+            "fukua_rpa.ui.region_window_manager": _stub_mod(
+                "fukua_rpa.ui.region_window_manager",
+                region_window_manager=SimpleNamespace(),
+            ),
+            "fukua_rpa.ui.template_capture_service": _stub_mod(
+                "fukua_rpa.ui.template_capture_service",
+                hide_app_windows_for_capture=lambda: [],
+                reserve_template_png_path=lambda d: d,
+                restore_app_windows_after_capture=lambda *_a, **_k: None,
+                write_captured_template_png=lambda *_a, **_k: None,
+            ),
+        },
+    )
+
+    events = []
+    ctrl = None
+
+    def _select_file():
+        events.append(("in_progress", ctrl.is_capture_in_progress()))
+
+    row = SimpleNamespace(
+        template_region_window=None,
+        window=lambda: None,
+        select_file=_select_file,
+        _notify_external_tool_closed=lambda: events.append(("idle", ctrl.is_capture_in_progress())),
+    )
+    ctrl = ctrl_mod.TemplateCaptureController(row)
+    ctrl._capture_in_progress = True
+    ctrl._on_local_file_requested()
+
+    assert events == [("in_progress", True), ("idle", False)]
+    assert ctrl.is_capture_in_progress() is False

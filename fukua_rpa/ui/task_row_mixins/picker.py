@@ -113,7 +113,18 @@ class TaskRowPickerMixin:
                 "窗口选取", lambda: self.value_input.setText(title)
             )
         except Exception as error:
-            QMessageBox.warning(self, "窗口选取失败", str(error))
+            main_window = self.window()
+            dialog_parent = main_window if widget_is_alive(main_window) else self
+            self._active_modal_dialogs = int(getattr(self, "_active_modal_dialogs", 0)) + 1
+            try:
+                QMessageBox.warning(dialog_parent, "窗口选取失败", str(error))
+            finally:
+                self._active_modal_dialogs = max(
+                    0, int(getattr(self, "_active_modal_dialogs", 0)) - 1
+                )
+                notify = getattr(self, "_notify_external_tool_closed", None)
+                if callable(notify) and widget_is_alive(self):
+                    notify()
 
     def on_uia_control_picked(self, value):
         self.coordinate_picker = None
@@ -142,7 +153,18 @@ class TaskRowPickerMixin:
 
             self.commit_external_edit("UIA 控件选取", apply_binding)
         except Exception as error:
-            QMessageBox.warning(self, "控件选取失败", str(error))
+            main_window = self.window()
+            dialog_parent = main_window if widget_is_alive(main_window) else self
+            self._active_modal_dialogs = int(getattr(self, "_active_modal_dialogs", 0)) + 1
+            try:
+                QMessageBox.warning(dialog_parent, "控件选取失败", str(error))
+            finally:
+                self._active_modal_dialogs = max(
+                    0, int(getattr(self, "_active_modal_dialogs", 0)) - 1
+                )
+                notify = getattr(self, "_notify_external_tool_closed", None)
+                if callable(notify) and widget_is_alive(self):
+                    notify()
         finally:
             if backend is not None:
                 backend.close()
