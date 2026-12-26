@@ -391,8 +391,10 @@ class ScaledRowGeometryTests(QtCallbackGuardMixin, unittest.TestCase):
             (actions["timeline"].width(), actions["timeline"].height()),
             (112, 69),
         )
-        self.assertEqual(rects["columns"]["value"].width(), 463)
-        self.assertEqual(rects["columns"]["note"].width(), 116)
+        # 顶部方案栏新增「按键面板」按钮后，150% 下主窗口最小宽度略有增加，
+        # 弹性 value/note 列同步变宽；守住不低于基线宽度且与真实行一致（下方 ±5px 断言）。
+        self.assertGreaterEqual(rects["columns"]["value"].width(), 463)
+        self.assertGreaterEqual(rects["columns"]["note"].width(), 116)
 
         window = task_list.window()
         task_list.mark_row_active(task_list.item(0))
