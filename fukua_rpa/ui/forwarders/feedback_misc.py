@@ -179,14 +179,24 @@ class FeedbackMiscForwarderMixin:
     # Message boxes / tooltips
     # ------------------------------------------------------------------
 
+    def _message_dialog_parent(self):
+        if not self.isVisible():
+            keypad = getattr(self, "virtual_keypad_controller", None)
+            visible_keypad = getattr(keypad, "visible_window", None)
+            if callable(visible_keypad):
+                candidate = visible_keypad()
+                if candidate is not None:
+                    return candidate
+        return self
+
     def show_information_message(self, title, text):
-        QMessageBox.information(self, title, text)
+        QMessageBox.information(self._message_dialog_parent(), title, text)
 
     def show_critical_message(self, title, text):
-        QMessageBox.critical(self, title, text)
+        QMessageBox.critical(self._message_dialog_parent(), title, text)
 
     def show_warning_message(self, title, text):
-        QMessageBox.warning(self, title, text)
+        QMessageBox.warning(self._message_dialog_parent(), title, text)
 
     def show_debug_pause_tooltip(self, text):
         QToolTip.showText(QCursor.pos(), text, self.debug_pause_btn)

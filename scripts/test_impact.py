@@ -161,6 +161,7 @@ SUITES = {
         "tests.test_review_20261204_005_row_appearance",
         "tests.test_review_20261204_006_icon_test_button",
         "tests.test_capture_and_bugfixes_v1151",
+        "tests.test_virtual_keypad",
     ),
     "workflow": (
         "tests.test_advanced_image_actions",
@@ -794,6 +795,16 @@ RULES = (
         ),
         ("ui", "config"),
         "多方案快捷启动槽位、稳定方案绑定或本机热键设置",
+    ),
+    ImpactRule(
+        (
+            "fukua_rpa/virtual_keypad.py",
+            "fukua_rpa/ui/virtual_keypad_window.py",
+            "fukua_rpa/ui/virtual_keypad_editor_dialog.py",
+            "fukua_rpa/ui/controllers/virtual_keypad_controller.py",
+        ),
+        ("ui", "config"),
+        "悬浮虚拟按键面板数据模型、界面、编排弹窗与控制器",
     ),
     ImpactRule(
         (

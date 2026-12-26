@@ -693,7 +693,14 @@ class ProfileController:
             private_msg=f"已新建方案“{text}”。",
         )
         self.mark_dirty(force=True)
+        self._notify_profiles_changed()
+
+    def _notify_profiles_changed(self) -> None:
         self.host.profile_hotkey_controller.on_profiles_changed()
+        keypad_controller = getattr(self.host, "virtual_keypad_controller", None)
+        keypad_refresh = getattr(keypad_controller, "on_profiles_changed", None)
+        if callable(keypad_refresh):
+            keypad_refresh()
 
     def duplicate_current_profile(self):
         """Duplicate the current profile (settings + steps) under a new name."""
@@ -739,7 +746,7 @@ class ProfileController:
             private_msg=f"已从“{source_name}”复制出“{text}”。",
         )
         self.mark_dirty(force=True)
-        self.host.profile_hotkey_controller.on_profiles_changed()
+        self._notify_profiles_changed()
 
     def _next_default_profile_name(self) -> str:
         """Return the first unused ``新建方案N`` name for the dialog default."""
@@ -779,7 +786,7 @@ class ProfileController:
             private_msg=f"方案已从“{old_name}”重命名为“{text}”。",
         )
         self.mark_dirty(force=True)
-        self.host.profile_hotkey_controller.on_profiles_changed()
+        self._notify_profiles_changed()
 
     def delete_current_profile(self):
         if len(self.host.profiles_data) <= 1:
@@ -834,7 +841,7 @@ class ProfileController:
                 "请勿继续编辑当前界面内容，以免覆盖剩余方案；"
                 "可重启程序后确认方案状态。",
             )
-            self.host.profile_hotkey_controller.on_profiles_changed()
+            self._notify_profiles_changed()
             return
 
         self._clear_editor_history()  # FR-901-001: 删除方案属方案切换，须清撤销栈
@@ -843,7 +850,7 @@ class ProfileController:
             private_msg=f"已删除方案“{del_name}”。",
         )
         self.mark_dirty(force=True)
-        self.host.profile_hotkey_controller.on_profiles_changed()
+        self._notify_profiles_changed()
 
     def merge_profile(self):
         host = self.host

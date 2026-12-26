@@ -101,6 +101,7 @@ from .controllers import (
     RuntimeInitController,
     SettingsController,
     ShutdownController,
+    VirtualKeypadController,
     VisualFeedbackController,
     WindowPerformanceController,
     WorkflowEditorController,
@@ -248,6 +249,7 @@ class RPAWindow(
         self.mapping_controller = MappingController(self)
         self.profile_controller = ProfileController(self)
         self.profile_hotkey_controller = ProfileHotkeyController(self)
+        self.virtual_keypad_controller = VirtualKeypadController(self)
         self.recording_controller = RecordingController(self)
         self.settings_controller = SettingsController(self)
         self.shutdown_controller = ShutdownController(self)
@@ -348,6 +350,17 @@ class RPAWindow(
         self.merge_profile_btn = merge_prof_btn
 
         profile_layout.addStretch()
+
+        virtual_keypad_btn = QPushButton("按键面板")
+        virtual_keypad_btn.setProperty("variant", "tonal")
+        virtual_keypad_btn.setToolTip(
+            "切换到悬浮虚拟按键面板（隐藏主界面，点击虚拟按键直接运行对应方案）"
+        )
+        virtual_keypad_btn.clicked.connect(
+            self.virtual_keypad_controller.open_keypad
+        )
+        profile_layout.addWidget(virtual_keypad_btn)
+        self.virtual_keypad_btn = virtual_keypad_btn
 
         settings_btn = QPushButton("设置")
         settings_btn.setIcon(self.style().standardIcon(QStyle.SP_FileDialogDetailedView))

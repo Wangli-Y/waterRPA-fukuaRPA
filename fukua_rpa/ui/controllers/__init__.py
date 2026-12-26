@@ -13,6 +13,7 @@ from .run_controller import RunController
 from .runtime_init_controller import RuntimeInitController
 from .settings_controller import SettingsController
 from .shutdown_controller import ShutdownController
+from .virtual_keypad_controller import VirtualKeypadController
 from .window_performance_controller import WindowPerformanceController
 from .workflow_editor import WorkflowEditorController
 from .workflow_review_controller import WorkflowReviewController
@@ -32,6 +33,7 @@ __all__ = [
     "RuntimeInitController",
     "SettingsController",
     "ShutdownController",
+    "VirtualKeypadController",
     "WorkflowEditorController",
     "WorkflowReviewController",
     "WorkflowTransferController",

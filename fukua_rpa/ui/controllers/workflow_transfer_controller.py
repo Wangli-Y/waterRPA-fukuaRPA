@@ -656,6 +656,10 @@ class WorkflowTransferController:
             host.profile_controller._clear_editor_history()
             keep_import_assets = True
             host.profile_controller.mark_dirty(force=True)
+            keypad_controller = getattr(host, "virtual_keypad_controller", None)
+            keypad_refresh = getattr(keypad_controller, "on_profiles_changed", None)
+            if callable(keypad_refresh):
+                keypad_refresh()
 
             host.append_application_log(
                 f"<font color='green'><b>>>> 已按原顺序导入并创建 {len(prepared_entries)} 个方案</b></font>"

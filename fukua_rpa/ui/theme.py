@@ -632,6 +632,220 @@ QToolTip {
     border-radius: 4px;
     padding: 6px 8px;
 }
+/* ================= 悬浮虚拟按键面板（Light） ================= */
+QFrame#virtualKeypadCard {
+    background: #F8FAFC;
+    border: 1px solid #CBD5E1;
+    border-radius: 12px;
+}
+QFrame#virtualKeypadBar {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid #E2E8F0;
+}
+QLabel#virtualKeypadGrip {
+    color: #475467;
+    font-size: 12px;
+    font-weight: 650;
+    padding: 0 4px;
+}
+QPushButton[keypadToolbarBtn="true"] {
+    min-height: 22px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #475467;
+    font-size: 12px;
+    font-weight: 600;
+}
+QPushButton[keypadToolbarBtn="true"]:hover {
+    background: #E2E8F0;
+    color: #172033;
+}
+QPushButton[keypadToolbarBtn="true"]:pressed {
+    background: #CBD5E1;
+}
+QPushButton[keypadToolbarBtn="true"][keypadActive="true"],
+QPushButton[keypadToolbarBtn="true"]:checked {
+    background: #DBEAFE;
+    border-color: #93C5FD;
+    color: #1D4ED8;
+}
+QPushButton[keypadToolbarBtn="true"]:disabled {
+    color: #98A2B3;
+    background: transparent;
+}
+QPushButton[keypadStop="true"] {
+    min-height: 22px;
+    padding: 2px 9px;
+    border-radius: 5px;
+    border: 1px solid #DC2626;
+    background: #DC2626;
+    color: #FFFFFF;
+    font-size: 12px;
+    font-weight: 700;
+}
+QPushButton[keypadStop="true"]:hover {
+    background: #B91C1C;
+    border-color: #B91C1C;
+}
+QPushButton[keypadStop="true"]:disabled {
+    background: #F1F5F9;
+    border-color: #CBD5E1;
+    color: #94A3B8;
+    font-weight: 600;
+}
+QPushButton[keypadPageTab="true"] {
+    min-height: 20px;
+    padding: 1px 7px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #64748B;
+    font-size: 11px;
+    font-weight: 600;
+}
+QPushButton[keypadPageTab="true"]:hover {
+    background: #E2E8F0;
+    color: #1E293B;
+}
+QPushButton[keypadPageTab="true"][keypadPageActive="true"] {
+    background: #2563EB;
+    border-color: #2563EB;
+    color: #FFFFFF;
+}
+QPushButton[keypadSlot="true"] {
+    border-radius: 10px;
+    border: 2px solid #CBD5E1;
+    background: #FFFFFF;
+    padding: 4px;
+    text-align: center;
+}
+QPushButton[keypadSlot="true"]:hover {
+    border-color: #3B82F6;
+    background: #F0F7FF;
+}
+QPushButton[keypadSlot="true"]:pressed {
+    background: #DBEAFE;
+    border-color: #2563EB;
+}
+QPushButton[keypadSlot="true"][keypadEmpty="true"] {
+    border: 1.5px dashed #CBD5E1;
+    background: #F1F5F9;
+}
+QPushButton[keypadSlot="true"][keypadEmpty="true"]:hover {
+    border-color: #94A3B8;
+    background: #E2E8F0;
+}
+QPushButton[keypadSlot="true"][keypadMissing="true"] {
+    border: 1.5px dashed #D97706;
+    background: #FFFBEB;
+}
+QPushButton[keypadSlot="true"][keypadMissing="true"]:hover {
+    border-color: #B45309;
+    background: #FEF3C7;
+}
+QPushButton[keypadSlot="true"][keypadAccent="blue"][keypadEmpty="false"][keypadMissing="false"] {
+    background: #EFF6FF;
+    border-color: #60A5FA;
+}
+QPushButton[keypadSlot="true"][keypadAccent="blue"][keypadEmpty="false"][keypadMissing="false"]:hover {
+    background: #DBEAFE;
+    border-color: #2563EB;
+}
+QPushButton[keypadSlot="true"][keypadAccent="green"][keypadEmpty="false"][keypadMissing="false"] {
+    background: #ECFDF5;
+    border-color: #34D399;
+}
+QPushButton[keypadSlot="true"][keypadAccent="green"][keypadEmpty="false"][keypadMissing="false"]:hover {
+    background: #D1FAE5;
+    border-color: #059669;
+}
+QPushButton[keypadSlot="true"][keypadAccent="amber"][keypadEmpty="false"][keypadMissing="false"] {
+    background: #FFFBEB;
+    border-color: #FBBF24;
+}
+QPushButton[keypadSlot="true"][keypadAccent="amber"][keypadEmpty="false"][keypadMissing="false"]:hover {
+    background: #FEF3C7;
+    border-color: #D97706;
+}
+QPushButton[keypadSlot="true"][keypadAccent="red"][keypadEmpty="false"][keypadMissing="false"] {
+    background: #FEF2F2;
+    border-color: #F87171;
+}
+QPushButton[keypadSlot="true"][keypadAccent="red"][keypadEmpty="false"][keypadMissing="false"]:hover {
+    background: #FEE2E2;
+    border-color: #DC2626;
+}
+QPushButton[keypadSlot="true"][keypadAccent="purple"][keypadEmpty="false"][keypadMissing="false"] {
+    background: #F5F3FF;
+    border-color: #A78BFA;
+}
+QPushButton[keypadSlot="true"][keypadAccent="purple"][keypadEmpty="false"][keypadMissing="false"]:hover {
+    background: #EDE9FE;
+    border-color: #7C3AED;
+}
+QPushButton[keypadSlot="true"][keypadAccent="teal"][keypadEmpty="false"][keypadMissing="false"] {
+    background: #F0FDFA;
+    border-color: #2DD4BF;
+}
+QPushButton[keypadSlot="true"][keypadAccent="teal"][keypadEmpty="false"][keypadMissing="false"]:hover {
+    background: #CCFBF1;
+    border-color: #0D9488;
+}
+QPushButton[keypadSlot="true"][keypadRunning="true"] {
+    background: #DBEAFE;
+    border: 2px solid #2563EB;
+}
+QPushButton[keypadSlot="true"][keypadRunning="true"][keypadPulse="true"] {
+    background: #D1FAE5;
+    border: 2px solid #10B981;
+}
+QPushButton[keypadSlot="true"][keypadDropTarget="true"] {
+    border: 2px dashed #2563EB;
+    background: #EFF6FF;
+}
+QLabel#virtualKeypadSlotTitle {
+    background: transparent;
+    color: #0F172A;
+    font-size: 13px;
+    font-weight: 650;
+}
+QLabel#virtualKeypadSlotTitle[keypadEmpty="true"] {
+    color: #94A3B8;
+    font-weight: 500;
+}
+QLabel#virtualKeypadSlotTitle[keypadMissing="true"] {
+    color: #B45309;
+    font-weight: 600;
+}
+QLabel#virtualKeypadSlotBadge {
+    background: transparent;
+    color: #1D4ED8;
+    font-size: 11px;
+    font-weight: 700;
+}
+QLabel#virtualKeypadSlotBadge[keypadRunning="true"][keypadPulse="true"] {
+    color: #047857;
+}
+QLabel#virtualKeypadSlotBadge[keypadMissing="true"] {
+    color: #B45309;
+}
+QLabel#virtualKeypadToast {
+    background: #1E293B;
+    color: #F8FAFC;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 500;
+}
+QPushButton[keypadPresetActive="true"] {
+    background: #DBEAFE;
+    border: 1px solid #2563EB;
+    color: #1D4ED8;
+    font-weight: 650;
+}
 """
 
 
@@ -956,6 +1170,177 @@ QToolTip {
     color: #FFFFFF;
     background: #263241;
     border-color: #59697D;
+}
+/* ================= 悬浮虚拟按键面板（Dark） ================= */
+QFrame#virtualKeypadCard {
+    background: #161B24;
+    border-color: #3B4351;
+}
+QFrame#virtualKeypadBar {
+    border-bottom-color: #2A3240;
+}
+QLabel#virtualKeypadGrip {
+    color: #B7C0CE;
+}
+QPushButton[keypadToolbarBtn="true"] {
+    color: #CBD5E1;
+}
+QPushButton[keypadToolbarBtn="true"]:hover {
+    background: #2A3342;
+    color: #F8FAFC;
+}
+QPushButton[keypadToolbarBtn="true"]:pressed {
+    background: #364154;
+}
+QPushButton[keypadToolbarBtn="true"][keypadActive="true"],
+QPushButton[keypadToolbarBtn="true"]:checked {
+    background: #1E3A5F;
+    border-color: #4F83C3;
+    color: #BFDBFE;
+}
+QPushButton[keypadToolbarBtn="true"]:disabled {
+    color: #64748B;
+}
+QPushButton[keypadStop="true"] {
+    background: #DC2626;
+    border-color: #EF4444;
+    color: #FFFFFF;
+}
+QPushButton[keypadStop="true"]:hover {
+    background: #EF4444;
+    border-color: #F87171;
+}
+QPushButton[keypadStop="true"]:disabled {
+    background: #202632;
+    border-color: #353D4B;
+    color: #64748B;
+}
+QPushButton[keypadPageTab="true"] {
+    color: #94A3B8;
+}
+QPushButton[keypadPageTab="true"]:hover {
+    background: #2A3342;
+    color: #F1F5F9;
+}
+QPushButton[keypadPageTab="true"][keypadPageActive="true"] {
+    background: #3B82F6;
+    border-color: #3B82F6;
+    color: #FFFFFF;
+}
+QPushButton[keypadSlot="true"] {
+    background: #222834;
+    border-color: #465164;
+}
+QPushButton[keypadSlot="true"]:hover {
+    background: #273244;
+    border-color: #60A5FA;
+}
+QPushButton[keypadSlot="true"]:pressed {
+    background: #1E304A;
+    border-color: #3B82F6;
+}
+QPushButton[keypadSlot="true"][keypadEmpty="true"] {
+    background: #1B212C;
+    border-color: #3A4354;
+}
+QPushButton[keypadSlot="true"][keypadEmpty="true"]:hover {
+    background: #232B39;
+    border-color: #5B6679;
+}
+QPushButton[keypadSlot="true"][keypadMissing="true"] {
+    background: #2D2417;
+    border-color: #B45309;
+}
+QPushButton[keypadSlot="true"][keypadMissing="true"]:hover {
+    background: #3B2E1B;
+    border-color: #D97706;
+}
+QPushButton[keypadSlot="true"][keypadAccent="blue"][keypadEmpty="false"][keypadMissing="false"] {
+    background: #1C2D45;
+    border-color: #3B82F6;
+}
+QPushButton[keypadSlot="true"][keypadAccent="blue"][keypadEmpty="false"][keypadMissing="false"]:hover {
+    background: #233B5C;
+    border-color: #60A5FA;
+}
+QPushButton[keypadSlot="true"][keypadAccent="green"][keypadEmpty="false"][keypadMissing="false"] {
+    background: #153129;
+    border-color: #10B981;
+}
+QPushButton[keypadSlot="true"][keypadAccent="green"][keypadEmpty="false"][keypadMissing="false"]:hover {
+    background: #1C4236;
+    border-color: #34D399;
+}
+QPushButton[keypadSlot="true"][keypadAccent="amber"][keypadEmpty="false"][keypadMissing="false"] {
+    background: #352915;
+    border-color: #D97706;
+}
+QPushButton[keypadSlot="true"][keypadAccent="amber"][keypadEmpty="false"][keypadMissing="false"]:hover {
+    background: #46351A;
+    border-color: #FBBF24;
+}
+QPushButton[keypadSlot="true"][keypadAccent="red"][keypadEmpty="false"][keypadMissing="false"] {
+    background: #3A1E22;
+    border-color: #DC2626;
+}
+QPushButton[keypadSlot="true"][keypadAccent="red"][keypadEmpty="false"][keypadMissing="false"]:hover {
+    background: #4C252A;
+    border-color: #F87171;
+}
+QPushButton[keypadSlot="true"][keypadAccent="purple"][keypadEmpty="false"][keypadMissing="false"] {
+    background: #2A203E;
+    border-color: #8B5CF6;
+}
+QPushButton[keypadSlot="true"][keypadAccent="purple"][keypadEmpty="false"][keypadMissing="false"]:hover {
+    background: #372952;
+    border-color: #A78BFA;
+}
+QPushButton[keypadSlot="true"][keypadAccent="teal"][keypadEmpty="false"][keypadMissing="false"] {
+    background: #153034;
+    border-color: #14B8A6;
+}
+QPushButton[keypadSlot="true"][keypadAccent="teal"][keypadEmpty="false"][keypadMissing="false"]:hover {
+    background: #1C4147;
+    border-color: #2DD4BF;
+}
+QPushButton[keypadSlot="true"][keypadRunning="true"] {
+    background: #1E3A5F;
+    border: 2px solid #60A5FA;
+}
+QPushButton[keypadSlot="true"][keypadRunning="true"][keypadPulse="true"] {
+    background: #164033;
+    border: 2px solid #34D399;
+}
+QPushButton[keypadSlot="true"][keypadDropTarget="true"] {
+    border: 2px dashed #60A5FA;
+    background: #1E304A;
+}
+QLabel#virtualKeypadSlotTitle {
+    color: #F1F5F9;
+}
+QLabel#virtualKeypadSlotTitle[keypadEmpty="true"] {
+    color: #7D8796;
+}
+QLabel#virtualKeypadSlotTitle[keypadMissing="true"] {
+    color: #FCD34D;
+}
+QLabel#virtualKeypadSlotBadge {
+    color: #93C5FD;
+}
+QLabel#virtualKeypadSlotBadge[keypadRunning="true"][keypadPulse="true"] {
+    color: #6EE7B7;
+}
+QLabel#virtualKeypadSlotBadge[keypadMissing="true"] {
+    color: #FCD34D;
+}
+QLabel#virtualKeypadToast {
+    background: #334155;
+    color: #F8FAFC;
+}
+QPushButton[keypadPresetActive="true"] {
+    background: #1E3A5F;
+    border-color: #60A5FA;
+    color: #DBEAFE;
 }
 """
 

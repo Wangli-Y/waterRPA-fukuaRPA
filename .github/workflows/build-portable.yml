@@ -49,7 +49,7 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          python -m pytest tests/test_capture_and_bugfixes_v1151.py tests/test_p5b2_region_window_manager.py tests/test_ui_conventions.py tests/test_plugin_actions_coverage.py tests/test_repository_hygiene.py tests/test_workflow_editor_split.py -v
+          python -m pytest tests/test_virtual_keypad.py tests/test_p5b1_host_view.py tests/test_p5b3_execution_decouple.py tests/test_runtime_editing_lock_guards.py tests/test_capture_and_bugfixes_v1151.py tests/test_p5b2_region_window_manager.py tests/test_ui_conventions.py tests/test_plugin_actions_coverage.py tests/test_repository_hygiene.py tests/test_workflow_editor_split.py -v
           python -m unittest tests.test_module_boundaries tests.test_launched_process_reap tests.test_image_crop_dialog tests.test_scroll_lightweight_v1134 tests.test_task_settings_controllers tests.test_review_20261204_005_row_appearance tests.test_ui_modernization -v
 
       - name: 打包 Windows x64 便携压缩包
@@ -111,7 +111,12 @@ jobs:
           $tag = "v1.1.50-quick-capture"
           $notesFile = Join-Path $env:RUNNER_TEMP "release-notes.md"
           @'
-          基于 `v1.1.50`（分支 `fix/quick-capture-and-stability`），包含点图片闪退修复、直接框选截图增强与多项稳定性修复，并已在 Windows 环境完成原生 DLL 重编与解压启动冒烟校验。
+          基于 `v1.1.50`（分支 `fix/quick-capture-and-stability`），包含点图片闪退修复、直接框选截图增强、多项稳定性修复，以及新增「悬浮虚拟按键面板」模式；已在 Windows 环境完成原生 DLL 重编、PySide6 回归测试与解压启动冒烟校验。
+
+          ### 新增：悬浮虚拟按键面板
+          - 点击主界面顶部「按键面板」按钮后自动隐藏主窗口，仅在屏幕保留置顶、无边框、不抢焦点的虚拟按键网格（首次默认 `2×4` 自动填入前 8 个方案）。
+          - 支持 `2×3` / `2×4` / `3×3` / `1×6` / `6×1` 预设与自定义 `1–6 行 × 1–8 列`、多页切换（顶部页签 + 鼠标滚轮）、透明度调节、拖拽互换位置、右键绑定/简称/色标/清空，以及「编排」独立配置弹窗。
+          - 运行期间严格保持单方案互斥，支持运行中高亮呼吸提示、一键停止（或 `F10`）及「运行时自动隐藏」开关；关闭按键面板或点击「主界面」即可返回编辑主窗口。
 
           ### 使用方法
           1. 下载 `fukuaRPA_v1.1.50_portable.zip` 并**完整解压**到任意有写入权限的文件夹。

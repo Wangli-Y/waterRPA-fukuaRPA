@@ -120,6 +120,10 @@ class ShutdownController:
                     self._hook_stop_retry_count = 0
                 host.hotkey_controller.unregister_global_hotkeys()
                 host.profile_hotkey_controller.shutdown()
+                keypad_controller = getattr(host, "virtual_keypad_controller", None)
+                keypad_shutdown = getattr(keypad_controller, "shutdown", None)
+                if callable(keypad_shutdown):
+                    keypad_shutdown()
                 host.settings.setValue(
                     "window_geometry", host.saveGeometry()
                 )

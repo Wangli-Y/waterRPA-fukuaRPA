@@ -180,6 +180,14 @@ class ExecutionController:
                 host.task_config_dialogs.discard(dialog)
         self._set_settings_dialog_read_only(host, locked)
         self._set_secondary_editors_read_only(host, locked)
+        self._notify_virtual_keypad(host, "set_runtime_locked", locked)
+
+    @staticmethod
+    def _notify_virtual_keypad(host, method_name: str, *args) -> None:
+        controller = getattr(host, "virtual_keypad_controller", None)
+        method = getattr(controller, method_name, None)
+        if callable(method):
+            method(*args)
 
     @staticmethod
     def _secondary_editor_targets(host):
@@ -199,6 +207,18 @@ class ExecutionController:
         dialog = getattr(controller, "_dialog", None) if controller is not None else None
         if dialog is not None:
             targets.append(dialog)
+        keypad_controller = getattr(host, "virtual_keypad_controller", None)
+        keypad_editor = (
+            getattr(keypad_controller, "_editor_dialog", None)
+            if keypad_controller is not None
+            else None
+        )
+        if (
+            keypad_editor is not None
+            and hasattr(keypad_editor, "isEnabled")
+            and hasattr(keypad_editor, "setEnabled")
+        ):
+            targets.append(keypad_editor)
         return targets
 
     def _set_secondary_editors_read_only(self, host, locked: bool) -> None:
@@ -745,8 +765,13 @@ class ExecutionController:
         if self.is_launch_blocked():
             reason = self.launch_blocked_reason()
             message = reason or "识别测试或脚本正在运行，本次未启动。"
+            source_prefix = (
+                "[按键面板]"
+                if source == "virtual_keypad"
+                else ("[方案快捷键]" if source == "profile_hotkey" else "[计划任务]")
+            )
             self.host.append_application_log(
-                f"<font color='orange'>[计划任务] {message}</font>", LOG_RUN
+                f"<font color='orange'>{source_prefix} {message}</font>", LOG_RUN
             )
             return False
         self._ensure_watchdog_release_connected()
@@ -802,9 +827,13 @@ class ExecutionController:
             "source": source,
         }
         run_label = (
-            f"快捷键启动方案：{name}"
-            if source == "profile_hotkey"
-            else f"计划任务执行：{name}"
+            f"按键面板启动方案：{name}"
+            if source == "virtual_keypad"
+            else (
+                f"快捷键启动方案：{name}"
+                if source == "profile_hotkey"
+                else f"计划任务执行：{name}"
+            )
         )
         return self._launch_prepared_tasks(
             prepared_tasks,
@@ -877,8 +906,12 @@ class ExecutionController:
         self.host.set_debug_continue_enabled(False)
         self.host.set_debug_next_enabled(False)
         self.host.set_debug_variables_enabled(False)
-        if self.host.is_mini_checked():
+        keypad = getattr(self.host, "virtual_keypad_controller", None)
+        is_open = getattr(keypad, "is_open", None)
+        keypad_open = bool(callable(is_open) and is_open())
+        if self.host.is_mini_checked() and not keypad_open:
             self.host.showMinimized()
+        self._notify_virtual_keypad(self.host, "on_run_started", source)
 
         if cfg.get("run_status_tip", True):
             self.host.show_running_status_overlay(
@@ -944,6 +977,7 @@ class ExecutionController:
         self.host.set_debug_variables_enabled(False)
         self.host.clear_debug_pause_highlight()
         self.host.hide_running_status_overlay()
+        self._notify_virtual_keypad(self.host, "on_run_finished")
 
     def stop_task(self):
         if not self.host.run_controller.is_active:
@@ -958,6 +992,7 @@ class ExecutionController:
 
     def on_worker_error(self, message):
         self.host.profile_hotkey_controller.on_run_finished()
+        self._notify_virtual_keypad(self.host, "on_run_finished")
         self.host.cancel_active_script_prompt()
         self.host.append_application_log(
             "<font color='red'><b>执行线程异常（详细内容未写入日志）</b></font>",
@@ -968,6 +1003,7 @@ class ExecutionController:
 
     def on_finish(self):
         self.host.profile_hotkey_controller.on_run_finished()
+        self._notify_virtual_keypad(self.host, "on_run_finished")
         self._release_plugin_run_refs()
         self.host.cancel_active_script_prompt()
         self.set_runtime_editing_locked(False)

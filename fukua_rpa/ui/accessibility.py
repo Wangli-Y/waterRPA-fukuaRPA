@@ -190,6 +190,7 @@ def configure_main_window_accessibility(host) -> None:
             host.new_profile_btn,
             host.rename_profile_btn,
             host.delete_profile_btn,
+            getattr(host, "virtual_keypad_btn", None),
             host.settings_btn,
             host.add_step_btn,
             host.insert_step_btn,

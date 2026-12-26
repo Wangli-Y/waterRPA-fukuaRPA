@@ -32,6 +32,10 @@ CONTROLLERS = [
     ("fukua_rpa.ui.controllers.runtime_init_controller", "RuntimeInitController"),
     ("fukua_rpa.ui.controllers.settings_controller", "SettingsController"),
     ("fukua_rpa.ui.controllers.shutdown_controller", "ShutdownController"),
+    (
+        "fukua_rpa.ui.controllers.virtual_keypad_controller",
+        "VirtualKeypadController",
+    ),
     ("fukua_rpa.ui.controllers.window_performance_controller", "WindowPerformanceController"),
     ("fukua_rpa.ui.controllers.workflow_context", "WorkflowContextMixin"),
     ("fukua_rpa.ui.controllers.workflow_editor", "WorkflowEditorController"),

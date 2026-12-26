@@ -339,7 +339,16 @@ class WorkflowReviewController:
             "关闭“运行前风险提示”。"
         )
 
-        message = QMessageBox(self.host)
+        dialog_parent = self.host
+        is_visible = getattr(self.host, "isVisible", None)
+        if callable(is_visible) and not is_visible():
+            keypad = getattr(self.host, "virtual_keypad_controller", None)
+            visible_keypad = getattr(keypad, "visible_window", None)
+            if callable(visible_keypad):
+                candidate = visible_keypad()
+                if candidate is not None:
+                    dialog_parent = candidate
+        message = QMessageBox(dialog_parent)
         message.setIcon(QMessageBox.Warning)
         message.setWindowTitle("可能存在无限循环/等待")
         message.setText("检测到当前方案可能长时间停在某一步或循环执行。")
