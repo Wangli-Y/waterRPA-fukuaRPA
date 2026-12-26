@@ -1,0 +1,136 @@
+name: 构建 Windows 便携压缩包
+
+on:
+  push:
+    branches:
+      - fix/quick-capture-and-stability
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-portable-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-portable:
+    name: Windows x64 解压即用压缩包
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: 检出源码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 配置 CPython 3.14 x64
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          architecture: x64
+          cache: pip
+
+      - name: 安装构建与测试依赖
+        run: >-
+          python -m pip install --disable-pip-version-check
+          -r requirements-build.txt pytest ruff
+
+      - name: 重建并核验原生核心
+        shell: powershell
+        run: >-
+          powershell -ExecutionPolicy Bypass
+          -File native_core/build_native_core.ps1
+
+      - name: 运行真实 Windows PySide6 回归测试
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python -m pytest tests/test_capture_and_bugfixes_v1151.py tests/test_p5b2_region_window_manager.py tests/test_ui_conventions.py tests/test_plugin_actions_coverage.py tests/test_repository_hygiene.py tests/test_workflow_editor_split.py -v
+          python -m unittest tests.test_module_boundaries tests.test_launched_process_reap tests.test_image_crop_dialog tests.test_scroll_lightweight_v1134 tests.test_task_settings_controllers tests.test_review_20261204_005_row_appearance tests.test_ui_modernization -v
+
+      - name: 打包 Windows x64 便携压缩包
+        run: python scripts/build_release.py --format onedir --skip-quality
+
+      - name: 解压并验证便携包可直接使用
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $zipPath = "dist/fukuaRPA_v1.1.50_portable.zip"
+          $extractDir = Join-Path $env:RUNNER_TEMP "extracted_portable"
+          if (-not (Test-Path -LiteralPath $zipPath)) {
+            throw "未找到打包产物：$zipPath"
+          }
+          if (Test-Path -LiteralPath $extractDir) {
+            Remove-Item -LiteralPath $extractDir -Recurse -Force
+          }
+          python -c "import zipfile, pathlib, os; zipfile.ZipFile(r'$zipPath').extractall(r'$extractDir')"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = Join-Path $extractDir "fukuaRPA_v1.1.50\fukuaRPA_v1.1.50.exe"
+          if (-not (Test-Path -LiteralPath $exe)) {
+            throw "解压后未找到主程序：$exe"
+          }
+          python scripts/smoke_startup.py --executable "$exe" --timeout 120
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -c "
+          import json, os, pathlib, subprocess, tempfile
+          exe = pathlib.Path(r'$exe')
+          with tempfile.TemporaryDirectory() as tmp:
+              st = pathlib.Path(tmp) / 'self-test.json'
+              subprocess.run([str(exe), '--self-test-file', str(st)], cwd=tmp, timeout=120, check=True)
+              report = json.loads(st.read_text(encoding='utf-8'))
+              print('self-test:', json.dumps(report, ensure_ascii=False))
+              failures = [c for c in report.get('checks', []) if not c.get('ok')]
+              assert report.get('ok') and not failures, f'self-test failed: {failures}'
+              ns = pathlib.Path(tmp) / 'native-smoke.json'
+              subprocess.run([str(exe), '--native-smoke-file', str(ns)], cwd=tmp, timeout=120, check=True)
+              nreport = json.loads(ns.read_text(encoding='utf-8'))
+              print('native-smoke:', json.dumps(nreport, ensure_ascii=False))
+              assert nreport.get('ok') and nreport.get('parity', {}).get('within_tolerance'), f'native-smoke failed: {nreport}'
+          "
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: 上传构建产物（Artifact）
+        uses: actions/upload-artifact@v4
+        with:
+          name: fukuaRPA_v1.1.50_portable
+          path: |
+            dist/fukuaRPA_v1.1.50_portable.zip
+            dist/fukuaRPA_v1.1.50_SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: 发布或更新 GitHub Release 下载包
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "v1.1.50-quick-capture"
+          $notesFile = Join-Path $env:RUNNER_TEMP "release-notes.md"
+          @'
+          基于 `v1.1.50`（分支 `fix/quick-capture-and-stability`），包含点图片闪退修复、直接框选截图增强与多项稳定性修复，并已在 Windows 环境完成原生 DLL 重编与解压启动冒烟校验。
+
+          ### 使用方法
+          1. 下载 `fukuaRPA_v1.1.50_portable.zip` 并**完整解压**到任意有写入权限的文件夹。
+          2. 打开解压后的 `fukuaRPA_v1.1.50` 文件夹，双击 `fukuaRPA_v1.1.50.exe` 即可直接运行（无需安装 Python）。
+          3. 请勿单独复制 EXE；`_internal` 目录及随包文件均为运行所需内容。
+          '@ | Set-Content -LiteralPath $notesFile -Encoding UTF8
+
+          $ErrorActionPreference = "Continue"
+          gh release view $tag *> $null
+          $exists = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = "Stop"
+
+          if ($exists) {
+            gh release upload $tag dist/fukuaRPA_v1.1.50_portable.zip dist/fukuaRPA_v1.1.50_SHA256SUMS.txt --clobber
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            gh release edit $tag --target fix/quick-capture-and-stability --notes-file $notesFile
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            gh release create $tag dist/fukuaRPA_v1.1.50_portable.zip dist/fukuaRPA_v1.1.50_SHA256SUMS.txt `
+              --prerelease `
+              --target fix/quick-capture-and-stability `
+              --title "fukuaRPA v1.1.50 快速截图与稳定性修复版（解压即用）" `
+              --notes-file $notesFile
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
